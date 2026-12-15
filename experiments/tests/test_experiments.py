@@ -34,6 +34,25 @@ class MatrixTests(unittest.TestCase):
             path.write_text("# 中文说明：单位为秒。\n" + stream.getvalue(), encoding="utf-8-sig")
             return matrix.load_config(path)
 
+    def test_optional_module_queue_keeps_baseline_job_identities(self):
+        parser = self.parser()
+        section = "experiment.handover_quality"
+        def primary_jobs():
+            return [job for job in matrix.expand(self.load_ini(parser), "quick")
+                    if "handover_quality" in job["experiments"]]
+        original = {job["id"] for job in primary_jobs()}
+        parser[section]["module_service_pps"] = "0"
+        self.assertEqual(original, {job["id"] for job in primary_jobs()})
+        parser[section]["module_service_pps"] = "9152"
+        parser[section]["module_queue_slots"] = "64"
+        for job in primary_jobs():
+            if job["target"] == "statim-grid":
+                self.assertIn("--moduleServicePps=9152", job["argv"])
+                self.assertIn("--moduleQueueSlots=64", job["argv"])
+                self.assertNotIn(job["id"], original)
+            else:
+                self.assertIn(job["id"], original)
+
     def test_supplied_counts_and_registries(self):
         jobs = matrix.expand(matrix.load_config())
         self.assertEqual(len(jobs), 3124)
@@ -274,7 +293,9 @@ class MatrixTests(unittest.TestCase):
                     kwargs["stdout"].write(b"mock process\n")
                     return argparse.Namespace(returncode=7 if "--run=7" in command else 0)
 
-                binaries = {j["target"]: Path(sys.executable) for j in jobs}
+                binary = root / "scenario-stub"
+                binary.write_bytes(b"test process stub")
+                binaries = {j["target"]: binary for j in jobs}
                 args = argparse.Namespace(config=matrix.DEFAULT_CONFIG, profile="quick", output=output,
                                           jobs=2, cpu=0, timeout=5, microbenchmark=timing)
                 with contextlib.ExitStack() as stack:
@@ -290,7 +311,7 @@ class MatrixTests(unittest.TestCase):
                     self.assertEqual(run.run(args), 1)
                     with self.assertRaises(ValueError):
                         run.run(args)
-                self.assertEqual(commands[0], [sys.executable, "--run=7"])
+                self.assertEqual(commands[0], [str(binary), "--run=7"])
                 if timing:
                     self.assertEqual(commands[1][:3], ["taskset", "-c", "0"])
                 summary = json.loads((output / "execution-summary.json").read_text())

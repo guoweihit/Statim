@@ -12,6 +12,9 @@
 #include "ns3/ndnSIM/statim/helper/statim-helper.hpp"
 
 #include "ns3/ndnSIM/statim/scenarios/common/wired-handover.hpp"
+#include "ns3/ndnSIM/statim/scenarios/common/module-overload-observer.hpp"
+#include "common/overlap-handover.hpp"
+#include "common/overlap-forwarding.hpp"
 
 #include "ns3/ndnSIM/model/ndn-global-router.hpp"
 #include "ns3/ndnSIM/model/ndn-l3-protocol.hpp"
@@ -34,7 +37,6 @@ namespace ns3
 // ---------------------------------------------------------------- globals
 static Ptr<Node> g_mobileNode = nullptr;
 static NodeContainer g_backboneNodes;
-static int g_oldApId = -1;
 
 static std::map<uint32_t, size_t> g_temporaryFibPeak; // nodeId -> peak temporary FIB size
 
@@ -130,7 +132,6 @@ static void InitialAttach(Ptr<Node> apOld, Ptr<Node> apNew)
     mobileApp->m_current = apOld->GetId();
     mobileApp->OnAssociation();
   }
-  g_oldApId = apOld->GetId();
   std::cerr << "[ATTACH t=" << std::fixed << std::setprecision(6) << Simulator::Now().GetSeconds()
             << "s] initial AP=R" << (apOld->GetId() + 1) << std::endl;
 }
@@ -220,7 +221,7 @@ static void CheckFinalFib(Ptr<Node> node, const char* label, Ptr<Node> expectNex
 }
 
 // ------------------------------------------------------------ counters
-static void PrintCounters()
+static void PrintCounters(bool overlapStudy)
 {
   for (uint32_t i = 0; i < g_backboneNodes.GetN(); ++i)
   {
@@ -244,6 +245,10 @@ static void PrintCounters()
               << " flowTableFibInterestTransmissions=" << ec.flowTableFibInterestTransmissions
               << " controllerRetries=" << tc.controllerRetries << " temporaryRouteWithdrawals=" << tc.temporaryRouteWithdrawals
               << " acksDropped=" << cc.syncAcksDropped << std::endl;
+    if (overlapStudy)
+      std::cerr << "[OVERLAP_CONTROL] node=R" << n->GetId()+1
+                << " staleAck=" << tc.staleSyncAcksRejected
+                << " staleFlow=" << cc.staleFlowModEventsSuppressed << std::endl;
     std::cerr << "[TEMPORARY_FIB_PEAK] node=R" << (n->GetId() + 1) << " peak=" << g_temporaryFibPeak[n->GetId()]
               << std::endl;
   }
@@ -257,8 +262,10 @@ int main(int argc, char* argv[])
 
   uint32_t run = 1;
   double stopTime = 32.0;
-  double controllerDelay = 0.0; // T_c (seconds) — key experimental variable
+  double controllerDelay = 0.0; // T_c (seconds) â€” key experimental variable
   double statefulDelay = 0.0;   // per-packet stateful-module cost (seconds)
+  uint32_t moduleServicePps = 0; // zero bypasses the module service queue
+  uint32_t moduleQueueSlots = 64;
   bool enableTemporaryFib = true;
   bool enableInterestReforwarding = true;
   int interestReforwardingLimit = 1000;          // budget parity with KITE's per-invocation cap
@@ -278,13 +285,22 @@ int main(int argc, char* argv[])
   int controllerRetryLimit = 3;
   bool generationGuard = false;
 
+  uint32_t moveGapMs = 0;
   CommandLine cmd;
+  cmd.AddValue("moveGapMs", "R6 residence before a second move to R2 (0: original single move)", moveGapMs);
+  std::string routerInstallMs, routerConfirmMs;
+  cmd.AddValue("routerInstallMs", "installation delay in ms (one or per router)", routerInstallMs);
+  cmd.AddValue("routerConfirmMs", "additional confirmation delay in ms (one or per router)", routerConfirmMs);
+  bool traceSameFace = false;
+  cmd.AddValue("traceSameFace", "Record same-face suppressions during overlapping handovers", traceSameFace);
   cmd.AddValue("run", "ns-3 random-stream run number (positive integer)", run);
   cmd.AddValue("stop", "stop time (s)", stopTime);
   cmd.AddValue("controllerDelay",
                "decision-to-effect controller delay T_c (seconds)",
                controllerDelay);
   cmd.AddValue("statefulDelay", "stateful-module per-packet cost (s)", statefulDelay);
+  cmd.AddValue("moduleServicePps", "finite module service rate in packet visits/s (0 bypasses)", moduleServicePps);
+  cmd.AddValue("moduleQueueSlots", "module FIFO capacity including the visit in service", moduleQueueSlots);
   cmd.AddValue("enableTemporaryFib",
                "enable forwarding through the temporary FIB after local route updates",
                enableTemporaryFib);
@@ -356,10 +372,12 @@ int main(int argc, char* argv[])
   AnnotatedTopologyReader topologyReader("", 25);
   topologyReader.SetFileName("src/ndnSIM/statim/scenarios/common/grid-topology.txt");
   nodes = topologyReader.Read(); // R1=0 R2=1 R3=2 R4=3 R5=4 R6=5
-  nodes.Create(2);               // consumer=6, RV=7
+  nodes.Create(moveGapMs ? 5 : 2); // consumer=6, RV=7; extra ingress hosts=8..10
 
   PointToPointHelper p2p;
   p2p.Install(nodes.Get(6), nodes.Get(3)); // consumer -- R4
+  if (moveGapMs)
+    overlap::AddIngressLinks(p2p, nodes);
   p2p.Install(nodes.Get(7), nodes.Get(0)); // RV -- R1
 
   // Fixed node positions for topology visualization.
@@ -373,6 +391,8 @@ int main(int argc, char* argv[])
   posAlloc->Add(Vector(200, 100, 0));  // R6
   posAlloc->Add(Vector(-100, 100, 0)); // consumer
   posAlloc->Add(Vector(-100, 200, 0)); // RV
+  if (moveGapMs)
+    overlap::AddIngressPositions(posAlloc);
   mobility.SetPositionAllocator(posAlloc);
   mobility.SetMobilityModel("ns3::ConstantPositionMobilityModel");
   mobility.Install(nodes);
@@ -390,6 +410,8 @@ int main(int argc, char* argv[])
   std::vector<Ptr<Node>> accessNodes;
   accessNodes.push_back(nodes.Get(2)); // R3
   accessNodes.push_back(nodes.Get(5)); // R6
+  if (moveGapMs)
+    accessNodes.push_back(nodes.Get(1)); // final producer attachment R2
   wiredhandover::CreateLinks(g_mobileNode, accessNodes, "1Gbps", "10ms");
 
   // ---------------- STATIM stack on the 6 forwarders -----------------------
@@ -409,6 +431,21 @@ int main(int argc, char* argv[])
   statimHelper.SetGenerationGuardEnabled(generationGuard);
   statimHelper.SetSyncAckLossRate(controlLossRate);
   statimHelper.Install(g_backboneNodes);
+  if (moduleServicePps > 0)
+  {
+    for (auto it = g_backboneNodes.Begin(); it != g_backboneNodes.End(); ++it)
+    {
+      auto engine = (*it)->GetObject<ndn::L3Protocol>()->getStatimEngine();
+      engine->setModuleService(moduleServicePps, moduleQueueSlots);
+      if (*it == nodes.Get(4)) // R5 is the trace/consumer path junction.
+      {
+        engine->setNodeId((*it)->GetId());
+        engine->setExperimentTelemetryEnabled(true);
+      }
+    }
+  }
+  if (moveGapMs)
+    overlap::ConfigureRouters(g_backboneNodes, traceSameFace, routerInstallMs, routerConfirmMs);
 
   // plain NDN stack on consumer / RV / mobile (STATIM header added at the edge)
   ndn::StackHelper ndnHelper;
@@ -416,6 +453,9 @@ int main(int argc, char* argv[])
   ndnHelper.SetStackAttributes("EnableStatimPacket", "true");
   ndnHelper.Install(nodes.Get(6));
   ndnHelper.Install(nodes.Get(7));
+  if (moveGapMs)
+    for (unsigned i : {8u, 9u, 10u})
+      ndnHelper.Install(nodes.Get(i));
   ndnHelper.SetDefaultRoutes(false); // mobile FIB is managed via DirectFibSet
   ndnHelper.SetOldContentStore("ns3::ndn::cs::Nocache");
   ndnHelper.Install(mobileNodes);
@@ -441,7 +481,9 @@ int main(int argc, char* argv[])
   {
     consumerHelper.SetAttribute("RetxTimer", TimeValue(Seconds(std::max(1000.0, stopTime + 1.0))));
   }
-  ApplicationContainer consumerApp = consumerHelper.Install(nodes.Get(6));
+  overlap::ProducerCounts producerCounts;
+  ApplicationContainer consumerApp = moveGapMs ? overlap::InstallConsumers(consumerHelper, nodes, consumerCbrFreq, stopTime, producerCounts)
+                                               : consumerHelper.Install(nodes.Get(6));
   consumerApp.Start(Seconds(1.0));
   consumerApp.Stop(Seconds(stopTime - 2.0));
 
@@ -460,10 +502,22 @@ int main(int argc, char* argv[])
   mobileHelper.SetAttribute("TraceDelay", StringValue("0.01s"));
   ApplicationContainer mobileApp = mobileHelper.Install(g_mobileNode);
   mobileApp.Stop(Seconds(stopTime - 1.0));
+  ModuleOverloadObserver overload(Seconds(tHo), nodes.Get(5)->GetId());
+  if (moduleServicePps > 0)
+  {
+    NS_ABORT_MSG_IF(!mobileApp.Get(0)->TraceConnectWithoutContext("TransmittedInterests",
+                      MakeCallback(&ModuleOverloadObserver::sentTrace, &overload)) ||
+                    !mobileApp.Get(0)->TraceConnectWithoutContext("TransmittedDatas",
+                      MakeCallback(&ModuleOverloadObserver::sentData, &overload)),
+                    "Missing producer trace for module overload");
+  }
 
   ndn::StatimHelper::CalculateStatimRoutes();
 
   // ---------------- schedule: attach, handover, sampling ----------------
+  if (moveGapMs)
+    overlap::ScheduleSecondMove(nodes, g_mobileNode, mobileApp, Seconds(tHo),
+                                Seconds(tHo) + MilliSeconds(moveGapMs), &DoHandover, producerCounts);
   Simulator::Schedule(Seconds(0.2), &InitialAttach, nodes.Get(2), nodes.Get(5));
   Simulator::Schedule(Seconds(tHo), &DoHandover, nodes.Get(2), nodes.Get(5));
   Simulator::Schedule(Seconds(tHo - 0.5), &TemporaryFibSampleTick, Seconds(tHo + controllerDelay + 3.0));
@@ -473,10 +527,19 @@ int main(int argc, char* argv[])
     ndn::AppDelayTracer::InstallAll(appDelayFile);
   }
 
+  if (moveGapMs)
+    Simulator::Schedule(Seconds(tHo - 0.01), &overlap::RecordRoutes, nodes, g_mobileNode,
+                        enableTemporaryFib, Seconds(tHo + moveGapMs / 1000.0 + windowLen), &FindEnginePortToNode);
   Simulator::Stop(Seconds(stopTime));
   Simulator::Run();
+  if (moveGapMs)
+    producerCounts.report();
+  if (moduleServicePps > 0)
+    std::cerr << "[MODULE_HANDOVER] service_pps=" << moduleServicePps << " slots=" << moduleQueueSlots
+              << " reattach_ns=" << overload.handover.GetNanoSeconds() << " first_trace=" << overload.firstTraceName
+              << " first_interest_ns=" << overload.firstInterestNs << std::endl;
 
-  PrintCounters();
+  PrintCounters(moveGapMs != 0);
 
   // port map for interpreting FIB/counters output
   {
@@ -508,11 +571,14 @@ int main(int argc, char* argv[])
   // The checks below expect the post-handover trace path R6-R5-R2-R1, with
   // data-prefix routes R1->R2, R2->R5, R5->R6, and R6->MP. At R3 they expect
   // the stale data-prefix route to expire and lookup to use /rv toward R2.
-  CheckFinalFib(nodes.Get(0), "R1", nodes.Get(1), rvPrefix + dataPrefix);
-  CheckFinalFib(nodes.Get(1), "R2", nodes.Get(4), rvPrefix + dataPrefix);
-  CheckFinalFib(nodes.Get(4), "R5", nodes.Get(5), rvPrefix + dataPrefix);
-  CheckFinalFib(nodes.Get(5), "R6", g_mobileNode, rvPrefix + dataPrefix);
-  CheckFinalFib(nodes.Get(2), "R3", nodes.Get(1), rvPrefix + dataPrefix);
+  if (!moveGapMs)
+  {
+    CheckFinalFib(nodes.Get(0), "R1", nodes.Get(1), rvPrefix + dataPrefix);
+    CheckFinalFib(nodes.Get(1), "R2", nodes.Get(4), rvPrefix + dataPrefix);
+    CheckFinalFib(nodes.Get(4), "R5", nodes.Get(5), rvPrefix + dataPrefix);
+    CheckFinalFib(nodes.Get(5), "R6", g_mobileNode, rvPrefix + dataPrefix);
+    CheckFinalFib(nodes.Get(2), "R3", nodes.Get(1), rvPrefix + dataPrefix);
+  }
 
   Simulator::Destroy();
   return 0;

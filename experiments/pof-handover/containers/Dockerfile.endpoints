@@ -1,0 +1,38 @@
+ARG BASE=statim-reader-audit:20260923
+FROM ${BASE} AS sdk
+ARG BUILD_JOBS=6
+ENV PKG_CONFIG_PATH=/opt/kite/lib/pkgconfig
+ENV LD_LIBRARY_PATH=/opt/kite/lib
+ENV PATH="/opt/kite/bin:${PATH}"
+WORKDIR /tmp/src
+RUN --network=none --mount=type=bind,source=kite-ndn-cxx.tar.gz,target=/inputs/library.tar.gz,readonly \
+    set -eu; mkdir -p library /opt/kite/share/licenses; tar xf /inputs/library.tar.gz --strip-components=1 -C library; \
+    cd library; python3 waf configure --prefix=/opt/kite --without-stacktrace; python3 waf build -j${BUILD_JOBS}; \
+    python3 waf install; cp COPYING.md /opt/kite/share/licenses/ndn-cxx
+FROM sdk AS build
+ARG BUILD_JOBS=6
+RUN --network=none --mount=type=bind,source=kite-nfd.tar.gz,target=/inputs/nfd.tar.gz,readonly \
+    set -eu; mkdir nfd; tar xf /inputs/nfd.tar.gz --strip-components=1 -C nfd; \
+    cd nfd; python3 waf configure --prefix=/opt/kite --without-libpcap --without-systemd --without-websocket; \
+    python3 waf build -j${BUILD_JOBS}; python3 waf install; cp COPYING.md /opt/kite/share/licenses/NFD
+RUN --network=none --mount=type=bind,source=kite-tools.tar.gz,target=/inputs/tools.tar.gz,readonly \
+    set -eu; mkdir tools; tar xf /inputs/tools.tar.gz --strip-components=1 -C tools; \
+    cd tools; python3 waf configure --prefix=/opt/kite --enable-kite; \
+    python3 waf build -j${BUILD_JOBS}; python3 waf install; cp COPYING.md /opt/kite/share/licenses/KITE-tools
+RUN --network=none --mount=type=bind,source=.,target=/inputs,readonly \
+    set -eu; mkdir traffic; tar xf /inputs/traffic.tar.gz --strip-components=1 -C traffic; \
+    cd traffic; cp /inputs/traffic-observer.hpp src/; python3 /inputs/instrument-traffic.py; \
+    python3 waf configure --prefix=/opt/kite; python3 waf build -j2; python3 waf install; \
+    cp "$(ls COPYING.md LICENSE 2>/dev/null | head -1)" /opt/kite/share/licenses/NDN-Traffic-Generator; \
+    cd /opt/kite; ldd bin/nfd bin/nfdc bin/ndnsec bin/kiteproducer bin/kiterv bin/ndn-traffic* > /tmp/endpoint-ldd; \
+    if grep -q 'not found' /tmp/endpoint-ldd; then exit 1; fi; \
+    awk '$2 == "=>" && $3 ~ /^\// {print $1, $3}' /tmp/endpoint-ldd | sort -u | \
+    while read -r name path; do \
+      case "$name" in libndn-cxx.so*|libc.so.*|libpthread.so.*|libdl.so.*|libm.so.*|librt.so.*|libresolv.so.*|libgcc_s.so.*|libstdc++.so.*) continue;; esac; \
+      cp -L "$path" "lib/$name"; done
+FROM statim-grid-network-tools:20261108
+COPY --from=build /opt/kite/bin /opt/kite/bin
+COPY --from=build /opt/kite/lib /opt/kite/lib
+COPY --from=build /opt/kite/share/licenses /opt/kite/share/licenses
+ENV PATH="/opt/kite/bin:${PATH}"
+ENV LD_LIBRARY_PATH=/opt/kite/lib

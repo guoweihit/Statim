@@ -11,6 +11,7 @@
 #include "ns3/ndnSIM/apps/kite-pull-mobile.hpp"
 
 #include "ns3/ndnSIM/statim/scenarios/common/wired-handover.hpp"
+#include "common/overlap-handover.hpp"
 
 #include "ns3/ndnSIM/NFD/daemon/fw/trace-forwarding.hpp"
 #include "ns3/ndnSIM/model/ndn-global-router.hpp"
@@ -151,7 +152,9 @@ int main(int argc, char* argv[])
   double windowLen = 4.0;
   std::string appDelayFile = "";
 
+  uint32_t moveGapMs = 0;
   CommandLine cmd;
+  cmd.AddValue("moveGapMs", "R6 residence before a second move to R2 (0: original single move)", moveGapMs);
   cmd.AddValue("run", "ns-3 random-stream run number (positive integer)", run);
   cmd.AddValue("stop", "stop time (s)", stopTime);
   cmd.AddValue("enableInterestReforwarding",
@@ -200,10 +203,12 @@ int main(int argc, char* argv[])
   AnnotatedTopologyReader topologyReader("", 25);
   topologyReader.SetFileName("src/ndnSIM/statim/scenarios/common/grid-topology.txt");
   nodes = topologyReader.Read(); // R1=0 R2=1 R3=2 R4=3 R5=4 R6=5
-  nodes.Create(2);               // consumer=6, RV=7
+  nodes.Create(moveGapMs ? 5 : 2); // consumer=6, RV=7; extra ingress hosts=8..10
 
   PointToPointHelper p2p;
   p2p.Install(nodes.Get(6), nodes.Get(3)); // consumer -- R4
+  if (moveGapMs)
+    overlap::AddIngressLinks(p2p, nodes);
   p2p.Install(nodes.Get(7), nodes.Get(0)); // RV -- R1
 
   MobilityHelper mobility;
@@ -216,6 +221,8 @@ int main(int argc, char* argv[])
   posAlloc->Add(Vector(200, 100, 0));  // R6
   posAlloc->Add(Vector(-100, 100, 0)); // consumer
   posAlloc->Add(Vector(-100, 200, 0)); // RV
+  if (moveGapMs)
+    overlap::AddIngressPositions(posAlloc);
   mobility.SetPositionAllocator(posAlloc);
   mobility.SetMobilityModel("ns3::ConstantPositionMobilityModel");
   mobility.Install(nodes);
@@ -233,6 +240,8 @@ int main(int argc, char* argv[])
   std::vector<Ptr<Node>> accessNodes;
   accessNodes.push_back(nodes.Get(2)); // R3
   accessNodes.push_back(nodes.Get(5)); // R6
+  if (moveGapMs)
+    accessNodes.push_back(nodes.Get(1)); // final producer attachment R2
   wiredhandover::CreateLinks(g_mobileNode, accessNodes, "1Gbps", "10ms");
 
   // ---------------- NFD stack everywhere --------------------------------
@@ -266,7 +275,9 @@ int main(int argc, char* argv[])
   {
     consumerHelper.SetAttribute("RetxTimer", TimeValue(Seconds(std::max(1000.0, stopTime + 1.0))));
   }
-  ApplicationContainer consumerApp = consumerHelper.Install(nodes.Get(6));
+  overlap::ProducerCounts producerCounts;
+  ApplicationContainer consumerApp = moveGapMs ? overlap::InstallConsumers(consumerHelper, nodes, consumerCbrFreq, stopTime, producerCounts)
+                                               : consumerHelper.Install(nodes.Get(6));
   consumerApp.Start(Seconds(1.0));
   consumerApp.Stop(Seconds(stopTime - 2.0));
 
@@ -287,6 +298,9 @@ int main(int argc, char* argv[])
   ndn::GlobalRoutingHelper::CalculateRoutes();
 
   // ---------------- schedule: attach, handover ---------------------------
+  if (moveGapMs)
+    overlap::ScheduleSecondMove(nodes, g_mobileNode, mobileApp, Seconds(tHo),
+                                Seconds(tHo) + MilliSeconds(moveGapMs), &DoHandover, producerCounts);
   Simulator::Schedule(Seconds(0.2), &InitialAttach, nodes.Get(2), nodes.Get(5));
   Simulator::Schedule(Seconds(tHo), &DoHandover, nodes.Get(2), nodes.Get(5));
 
@@ -297,6 +311,8 @@ int main(int argc, char* argv[])
 
   Simulator::Stop(Seconds(stopTime));
   Simulator::Run();
+  if (moveGapMs)
+    producerCounts.report();
   Simulator::Destroy();
   return 0;
 }

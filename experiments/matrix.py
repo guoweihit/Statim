@@ -2,6 +2,7 @@
 """Expand named experiment templates into unique executable runs."""
 import hashlib
 import json
+from decimal import Decimal, ROUND_HALF_UP
 from collections import Counter
 from itertools import product
 
@@ -62,6 +63,27 @@ def seeds(settings, profile):
     return [first] if profile == "quick" else range(first, settings["seed_last"] + 1)
 
 
+def offered_rates(settings):
+    if "module_load_ratios" not in settings:
+        return values(settings["consumer_cbr_frequency"])
+    service = Decimal(settings["module_service_pps"])
+    rates = [int((service * Decimal(str(ratio)) / 2).to_integral_value(rounding=ROUND_HALF_UP))
+             for ratio in values(settings["module_load_ratios"])]
+    if min(rates) <= 0:
+        raise ValueError("The chosen module load rounds to zero Interests/s")
+    if max(rates) > 1000000000:
+        raise ValueError("The chosen module load gives a consumer send interval below one nanosecond")
+    return list(dict.fromkeys(rates))
+
+
+def set_vector(options, parameters, settings, key, option):
+    if key in settings:
+        points = values(settings[key])
+        # Preserve the input double at half-nanosecond and half-bit/s rounding boundaries.
+        options[option] = ",".join(number(v) if float(number(v)) == v else str(v) for v in points)
+        parameters[key] = points
+
+
 def network_runs(settings, profile):
     scenario = settings["scenario"]
     for system in values(settings["systems"]):
@@ -75,16 +97,18 @@ def network_runs(settings, profile):
             values(settings["completion_notice_loss"]) if local and scenario == "handover" else [None],
             values(settings["trace_path_hops"]) if scenario == "path" else [None],
             values(settings["consumer_join"]) if scenario == "path" else [None],
+            offered_rates(settings), values(settings.get("second_move_gap_ms", 0)),
         ]
-        for retransmit, reforward, temporary, delay, processing, loss, hops, join in product(*axes):
+        for retransmit, reforward, temporary, delay, processing, loss, hops, join, frequency, gap in product(*axes):
             parameters = {key: settings[key] for key in COMMON_OPTIONS}
+            parameters["consumer_cbr_frequency"] = frequency
             parameters.update(scenario=scenario, system=system,
                               topology="router-chain" if scenario == "path" else "six-router",
                               consumer_retransmissions=retransmit, interest_reforwarding=reforward)
-            options = {destination: number(settings[key]) for key, destination in COMMON_OPTIONS.items()}
+            options = {destination: number(parameters[key]) for key, destination in COMMON_OPTIONS.items()}
             options.update(consumerRetransmissions=number(retransmit),
                            enableInterestReforwarding=number(reforward))
-            target = "statim-path" if scenario == "path" else ("statim-grid" if local else "kite-grid")
+            target = ("statim-" if local else "kite-") + ("path" if scenario == "path" else "grid")
             expected_keys = ["consumerRetransmissions", "enableInterestReforwarding",
                              "windowLen", "stop", "interestLifetime", "initialRttEstimate"]
             if local:
@@ -94,6 +118,11 @@ def network_runs(settings, profile):
                                statefulDelay=number(processing / 1000000))
                 expected_keys += ["enableTemporaryFib", "controllerDelay", "statefulDelay"]
                 if scenario == "handover":
+                    rate = settings.get("module_service_pps", 0)
+                    if rate:
+                        slots = settings.get("module_queue_slots", 64)
+                        options.update(moduleServicePps=str(rate), moduleQueueSlots=str(slots))
+                        parameters.update(module_service_pps=rate, module_queue_slots=slots)
                     timeout = settings["controller_retry_timeout_s"]
                     if timeout == "auto":
                         timeout = 2 * delay + settings["retry_timeout_margin_s"] if loss else 0
@@ -107,20 +136,32 @@ def network_runs(settings, profile):
                     parameters.update(interest_reforwarding_limit=1000, generation_guard=False,
                                       controller_retry_limit=3, controller_retry_timeout_s=0,
                                       completion_notice_loss=0)
+            if gap:
+                parameters["second_move_gap_ms"] = gap
+                options["moveGapMs"] = str(gap)
+                if local:
+                    set_vector(options, parameters, settings, "router_install_delay_ms", "routerInstallMs")
+                    set_vector(options, parameters, settings, "router_confirm_delay_ms", "routerConfirmMs")
             if scenario == "path":
+                set_vector(options, parameters, settings, "backbone_delay_ms", "backboneDelaysMs")
+                set_vector(options, parameters, settings, "backbone_rate_mbps", "backboneRatesMbps")
                 parameters.update(trace_path_hops=hops, consumer_join=join)
                 options.update(tracePathHops=number(hops), consumerJoin=join)
                 expected_keys += ["tracePathHops", "consumerJoin", "traceLifeTime", "refreshInterval"]
             expected = {key: options[key] for key in expected_keys}
             expected.update(scenario=target, r=options["consumerCbrFreq"])
-            if scenario == "path":
+            if scenario == "path" and local:
                 expected.update(joinIndex=str(hops // 2 if join == "middle" else 0),
                                 controllerDelayModel="scheduled-decision-to-effect")
             for seed in seeds(settings, profile):
-                yield dict(family="paths" if scenario == "path" else "primary", target=target,
+                job = dict(family="paths" if scenario == "path" else "primary", target=target,
                            argv=arguments(dict(options, run=str(seed))),
                            expected_config=dict(expected, run=str(seed)),
                            parameters=dict(parameters, seed=seed), phase="simulation")
+                yield job
+                if gap and local and seed in values(settings.get("same_face_probe_seeds", [])):
+                    yield dict(job, argv=arguments(dict(options, run=str(seed), traceSameFace="1")),
+                               parameters=dict(job["parameters"], trace_same_face=True))
 
 
 def occupancy_runs(settings, profile, quick):
@@ -168,7 +209,12 @@ def expand(config, profile="full", microbenchmark=None):
         runs = (occupancy_runs(settings, profile, config["quick"]) if scenario == "occupancy"
                 else network_runs(settings, profile))
         for job in runs:
-            include(job, experiment, VIEWS[scenario] + extra_views)
+            views = VIEWS[scenario]
+            if job["parameters"].get("second_move_gap_ms"):
+                views = ["ingress_windows", "route_snapshots"]
+            if job["parameters"].get("module_service_pps"):
+                views = views + ["module_queue"]
+            include(job, experiment, views + extra_views)
 
     if config["checks"]["enabled"]:
         for target in config["checks"]["programs"]:

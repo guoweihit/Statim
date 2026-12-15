@@ -1,0 +1,471 @@
+{
+  "schema": 1,
+  "upstreams": [
+    {
+      "id": "pofswitch",
+      "url": "https://github.com/USTC-INFINITELAB/POFSwitch.git",
+      "commit": "df183be8fc3b20395bba29b41bdbbbfc1fb111bb",
+      "git_tree": "05157b6a20de1dc5f1b4cf1650b98397be4f0dbc",
+      "prefix": "pofswitch-df183be8fc3b20395bba29b41bdbbbfc1fb111bb/",
+      "exported_tar_sha256": "62b79d227c1436bbc17da290e3466e1b4b0a6612a8ba160e364e32987fd9e481",
+      "full_files": 59,
+      "selected": [
+        {
+          "path": ".gitignore",
+          "sha256": "de8d6450e38b09e3f2cf58c24dff1dc0b05bc7174e4843fccb12cb3a5d7c3fbd"
+        },
+        {
+          "path": "Makefile",
+          "sha256": "074e2cdba5308529affc42603f1ac23406d05303234d3a85719bba66ce17419a"
+        },
+        {
+          "path": "Makefile.am",
+          "sha256": "93fb1e2de2e5e2456a57b049c94e7cab661da55ecaf63f5b0814d28f8ce057b2"
+        },
+        {
+          "path": "Makefile.in",
+          "sha256": "e13a8204145150b3392a28407ba4eefa392c403700304618e9d02759d426a85f"
+        },
+        {
+          "path": "NEWS",
+          "sha256": "439952fdcc4c48448638e031297a571e4ee555d54167cb90df61f2de0a5a0f8c"
+        },
+        {
+          "path": "README.md",
+          "sha256": "7a475a1c3b0f7b54f172b2062d30c43cf852e0a396a80b30f5ce7803fbe246d9"
+        },
+        {
+          "path": "aclocal.m4",
+          "sha256": "49d8dc8b75cd51d0f3966de0380ad288840de29f2adc95c6bb2b16ead99c3d5c"
+        },
+        {
+          "path": "common/automake.mk",
+          "sha256": "edcf385380f3e217a7e7651ce364c52ee4643ab07232fad8be449cba83fa7716"
+        },
+        {
+          "path": "common/pof_basefunc.c",
+          "sha256": "d45af6ca3f471580905717b0ebddc7c5db561e9aee033fccb21431b1e7d5d20d"
+        },
+        {
+          "path": "common/pof_byte_transfer.c",
+          "sha256": "c9e71a72d06d3a1b4d3483b34ecda3fc5b2cc3b2e2398e85292bb8e72efa9b48"
+        },
+        {
+          "path": "common/pof_command.c",
+          "sha256": "0875406cef3b0bfc60640cd2e91afe4686ed8c0ddf845177cee038b534c286ec"
+        },
+        {
+          "path": "common/pof_hmap.c",
+          "sha256": "cc90c2043e87e34e7d2af80020ef30d3e4589e5641ede9aeb0cf17c6391f3389"
+        },
+        {
+          "path": "common/pof_list.c",
+          "sha256": "ecc7813e8bf14479e90b037cb13ab17d87edf088376531d9c79f390d407839a3"
+        },
+        {
+          "path": "common/pof_log_print.c",
+          "sha256": "227b61045e77ff8bde1b70b570ef269f5ffe943005bcea92f1b080612744d79c"
+        },
+        {
+          "path": "common/pof_memory.c",
+          "sha256": "be9ad65aa8d64d1c264dc283b38dee7435ceaee6291d9168b66e8c14a1a116f1"
+        },
+        {
+          "path": "common/pof_tree.c",
+          "sha256": "f04fe2a18d4b0d3a16a5dca9e743ce42a2db3f35e8698d29fde2ac2eb56ff926"
+        },
+        {
+          "path": "config.log",
+          "sha256": "e8f7997b63fcb5262172e00a5afd5eb148f1279b32718d1200248d1dea45d8b6"
+        },
+        {
+          "path": "config.status",
+          "sha256": "32426c81bc1d78fbbb32a39ce2cfc5e004d417f4c7c98c782f3b8abb907701ad"
+        },
+        {
+          "path": "configure",
+          "sha256": "e0ef8ad570975af7523a593c41d9ff27581bdbe94349ecc01048e873fcfc3313"
+        },
+        {
+          "path": "configure.in",
+          "sha256": "81bfbc3bd95df188f5635444f1fa09f41e5a5933480bcbd0040392ef2acf7969"
+        },
+        {
+          "path": "datapath/automake.mk",
+          "sha256": "0e11f83c92ba8028b48f7eb3376a2e971f294bdc3c820c9cb4ce3ea5bac2abc4"
+        },
+        {
+          "path": "datapath/pof_action.c",
+          "sha256": "fc5110ab4f02d209c22676cf53395ce4aa85ad4112861accea38cc64231ae6f3"
+        },
+        {
+          "path": "datapath/pof_datapath.c",
+          "sha256": "8f58d7170bd143ccca5c6b970ac3f9a5030032f20bc4de766eeb634ec949f1ce"
+        },
+        {
+          "path": "datapath/pof_instruction.c",
+          "sha256": "6d12d8c1bee1cf243206a429539b66947fd1aa5099056f8ece4dce05a010fbc6"
+        },
+        {
+          "path": "depcomp",
+          "sha256": "76ab8dfa5b7e3dcf91fee04b28a1313d705c91241e9e4f34708f232684a25d29"
+        },
+        {
+          "path": "include/automake.mk",
+          "sha256": "d34f90594d1e7679cc7a98783ab4d3f9541ec1708121e3ea250cd933de41656f"
+        },
+        {
+          "path": "include/pof_byte_transfer.h",
+          "sha256": "0a6c24ed5bb1e207168c882d06313082e430d3e1d7f7b63f6a94af2339587713"
+        },
+        {
+          "path": "include/pof_command.h",
+          "sha256": "69ad5b9c75928f714a198d75a1aa8937f54aff142f9d2b3fca5171361865f752"
+        },
+        {
+          "path": "include/pof_common.h",
+          "sha256": "91358bb9cf1273641269565e6d649a1ff9da115a76841418b7a54d5dcf01b242"
+        },
+        {
+          "path": "include/pof_conn.h",
+          "sha256": "12424fe93ff4e8be1f9623665fa060c5b52f14f5ef18905550cda0e763c135c7"
+        },
+        {
+          "path": "include/pof_datapath.h",
+          "sha256": "b1e1ecb8c146569a1dbbd1e23ffefe11480934f58d0f1c7b7bbfe458df92bf7a"
+        },
+        {
+          "path": "include/pof_global.h",
+          "sha256": "62283e3e0b5d0b65baa33ec40c33be40462058795c087dc07c035ea0e4e62cb5"
+        },
+        {
+          "path": "include/pof_hmap.h",
+          "sha256": "209b65cc47ce50dd5f3892415c2d66686fb6051cf2226254ee64632c1c8554c2"
+        },
+        {
+          "path": "include/pof_list.h",
+          "sha256": "78aae6be1fb95205c164062644b5c8bf57a4bf212b32447b31074c998b2568fd"
+        },
+        {
+          "path": "include/pof_local_resource.h",
+          "sha256": "c022da16d3274c197f519ae51e71d06bedbf5bcb4d0996c7386107abb4d222e2"
+        },
+        {
+          "path": "include/pof_log_print.h",
+          "sha256": "b741e9f6dd0c4f372f388e41bbe3a2ffc24d404785999313212676b7d9de46cf"
+        },
+        {
+          "path": "include/pof_memory.h",
+          "sha256": "1846cd4d2cafc5254bbb3ebfdd485f35e5ac872a6a7f3a8ef5922cbdbd24b93a"
+        },
+        {
+          "path": "include/pof_protocol_header.h",
+          "sha256": "15c067362410127121f076f25752a37675c6997ad948d0371a49814f25208434"
+        },
+        {
+          "path": "include/pof_switch_listen.h",
+          "sha256": "1131f7364f039d0723798e7f699456007408f1fd01469e324b389e40f4de6c36"
+        },
+        {
+          "path": "include/pof_tree.h",
+          "sha256": "952c8d540bc839e7b05e0b3840d2df52bb7e1f69a94ce57cbfd6107d624f2ef7"
+        },
+        {
+          "path": "include/pof_type.h",
+          "sha256": "3165e108f91c069887730c83d967696f99b12fa7c38f16af256ce8010c33602b"
+        },
+        {
+          "path": "install-sh",
+          "sha256": "8d553d620a8df84dc1e7a088a7688a5c42dd3d92fcd1087ccf61d9c0828a95c6"
+        },
+        {
+          "path": "local_resource/automake.mk",
+          "sha256": "baa45e939e937913d56befc8dde4850f20d51396474cce8b0464e80bd4c5adb3"
+        },
+        {
+          "path": "local_resource/pof_counter.c",
+          "sha256": "b65a70c3eece2c7978a74b4d6f2e9107a7c71f3c6e1492bd7bd0ee307fb53d5c"
+        },
+        {
+          "path": "local_resource/pof_flow_table.c",
+          "sha256": "2a4629381e28944e449d4df2ec0ef4209abe84189efe73165ad96cd6495ab5a3"
+        },
+        {
+          "path": "local_resource/pof_group.c",
+          "sha256": "8625038792d5fb6585b6bb2bae849a9ba6648eb9068333a2ce1b90968d2a680b"
+        },
+        {
+          "path": "local_resource/pof_ins_block.c",
+          "sha256": "a9b7ce8b1250c4772dff5b50eaed6c34eef42dbf542d3883559d3c5c631ab9b0"
+        },
+        {
+          "path": "local_resource/pof_local_resource.c",
+          "sha256": "822abb32aaccc36ae53663e9bc2662b97e518269a2414d6e7f862310129e48cc"
+        },
+        {
+          "path": "local_resource/pof_meter.c",
+          "sha256": "48edb3741401d7a109a4534e76fa8c6263f1c199f87ac13333bd7b923ac04321"
+        },
+        {
+          "path": "local_resource/pof_port.c",
+          "sha256": "60097a35b7ae5d2590382ff6490d57ef0d7d6cbccf47dd12d6059e0b90b65dd0"
+        },
+        {
+          "path": "missing",
+          "sha256": "1196f284d64a5924b1b08729ec09c596bf65442a48f76b31c0b2c1e468e7efac"
+        },
+        {
+          "path": "pofswitch_config.conf",
+          "sha256": "819fa4fa97a1ff3114879828fe487439f9c58e3a4f3d59da3ed6b45544450ea5"
+        },
+        {
+          "path": "switch_control/automake.mk",
+          "sha256": "ac9a1d1b89fe6a21c49256fe1f5ab3c25c4153d567243344fc2187304dff5c75"
+        },
+        {
+          "path": "switch_control/pof_config.c",
+          "sha256": "45a601f23c982ba02f5c5e737a79c40681e475dacce3284b7787f94e7cb9ec86"
+        },
+        {
+          "path": "switch_control/pof_encap.c",
+          "sha256": "bf49b2c0fea8a2a88c9963461b7c9ee4bb6d4d4a671e1e9f5d4fa69d8ea36473"
+        },
+        {
+          "path": "switch_control/pof_parse.c",
+          "sha256": "76682ee6d5d4bd5f9ba63aea78ebbdec6d68693eddafab028f6e5e36e3236c15"
+        },
+        {
+          "path": "switch_control/pof_sctrl.c",
+          "sha256": "7045be40d6c3aaffd265296844f473b6db5d7e35fc505deee217cf23150471c3"
+        },
+        {
+          "path": "switch_control/pof_switch.c",
+          "sha256": "287e6eed6b90aa0cc92a38513316c7c2ca55258049c32f9f7532750e3b9c2e1b"
+        },
+        {
+          "path": "switch_control/pof_switch_listen.c",
+          "sha256": "2ee04925bbb788918a4d0c6ae184e8c6bb0406257f6f8843e37297342b10ff5c"
+        }
+      ]
+    },
+    {
+      "id": "pctrl",
+      "url": "https://github.com/USTC-INFINITELAB/PCTRL.git",
+      "commit": "3cf06f93b35ad52545ef7de0997b1c44074add03",
+      "git_tree": "bee66acf01166e41c12f6300d524afc4350aba81",
+      "prefix": "",
+      "exported_tar_sha256": "17dd4176a5d385dd8555a17b387e2a5acde482df50d72a37392bce22d9f07061",
+      "full_files": 506,
+      "selected": [
+        {
+          "path": "LICENSE",
+          "sha256": "eb3d7b5485466acbd81f2b496f595ab637d2792e268206b27d99e793bdb67549"
+        },
+        {
+          "path": "NOTICE",
+          "sha256": "1ede438208d5eb60e5026c7501b9a64a31960afe60b215b3b1f179d3dd70ec95"
+        },
+        {
+          "path": "POX-README",
+          "sha256": "e2be79d0d041dcda723c112990b884a71a13a336fcf58ed2ab22cc69ebd33350"
+        },
+        {
+          "path": "README.md",
+          "sha256": "83123e1ee09b65b9ee05392891b426808b35dee3fd0f71a9f0779dd81239e40e"
+        },
+        {
+          "path": "pox.py",
+          "sha256": "fd550344349f94f87292405f158a162d34ac38d6dca6d5bae70fab5ac08c2781"
+        },
+        {
+          "path": "pox/__init__.py",
+          "sha256": "22ab9e5052b3a0b0e42e3dd56cbfb42579dd7ab4376be5840b8194c8dfbeb055"
+        },
+        {
+          "path": "pox/boot.py",
+          "sha256": "638b6d6d73f188a00d66474bacb58bb8faf3f01fb8d1e1b53aa0a161775970c2"
+        },
+        {
+          "path": "pox/core.py",
+          "sha256": "b9abb9543c1d6bd7983c9854a6ef77eff918d3ed89aabde4424cbff468340a23"
+        },
+        {
+          "path": "pox/lib/__init__.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "pox/lib/addresses.py",
+          "sha256": "3dcd0a461a543ea0e714d70e07bc7a0f289499de833eef28007f86b6d731dd59"
+        },
+        {
+          "path": "pox/lib/epoll_select.py",
+          "sha256": "cfba5d5e73c7bca333e4f603ece4623b20dcb1fd684710187b0d66ae1d5c4367"
+        },
+        {
+          "path": "pox/lib/mock_socket.py",
+          "sha256": "2f363fa7423eec45d064e88948cfa27a72a535ca8bce2d22c23ced09dfd03bd9"
+        },
+        {
+          "path": "pox/lib/packet/__init__.py",
+          "sha256": "4c1b96d7c141866d0dc93dedf990c19ba65789537608441f0884161494c876fa"
+        },
+        {
+          "path": "pox/lib/packet/arp.py",
+          "sha256": "caf97b378a298ac7048fc4d3346db129a5c37802c0343895790d544e6d5247c4"
+        },
+        {
+          "path": "pox/lib/packet/dhcp.py",
+          "sha256": "be3ff727d6012376c17fb1ad8207dd6f8193021fff69ad89377df15708222143"
+        },
+        {
+          "path": "pox/lib/packet/dns.py",
+          "sha256": "3e4b1ee46a9faebfd66faed0cb3716cf3576d576c272add937295aed28977459"
+        },
+        {
+          "path": "pox/lib/packet/eap.py",
+          "sha256": "f809e90e5d70153c72e61abbd9d2af6e748455e90ee33bbe33da82871e6568d7"
+        },
+        {
+          "path": "pox/lib/packet/eapol.py",
+          "sha256": "b85d0fdba23214ef405474dd4e7c0d2ea4b597c00296da9b1a61a092992ae05c"
+        },
+        {
+          "path": "pox/lib/packet/ethernet.py",
+          "sha256": "a59349d15e0c212b5ecf3976014562f3923073f1d7ca78e5668549651cc1c2c6"
+        },
+        {
+          "path": "pox/lib/packet/icmp.py",
+          "sha256": "f0c40ba6fedb2a6d22c5c16ddb6ac426f9ad90c820b6b6da323f0c158aa5a6cf"
+        },
+        {
+          "path": "pox/lib/packet/icmpv6.py",
+          "sha256": "82066600664cf7414fc3b86b7691d6d14926a0a227082d92f27ebda8c3e6ccae"
+        },
+        {
+          "path": "pox/lib/packet/igmp.py",
+          "sha256": "7f5c1dde71ea67532dcf6772b3e181c5c20fa311f72baa7dd3aa14b96a47f99f"
+        },
+        {
+          "path": "pox/lib/packet/ipv4.py",
+          "sha256": "3f4017610ce3ba1fbd6b91f6a09cffa50799df059958990cc0992de947127ca1"
+        },
+        {
+          "path": "pox/lib/packet/ipv6.py",
+          "sha256": "2b7e39b95397af75d6fda9e3cf4cd7041f8d56e3c273255e3fa2b6604c3d1b77"
+        },
+        {
+          "path": "pox/lib/packet/llc.py",
+          "sha256": "c8d6b0af942fe4e4927fab3874305b2a9589dbe273bace3fa3d99a14c03ea0de"
+        },
+        {
+          "path": "pox/lib/packet/lldp.py",
+          "sha256": "1632bdac174ea3c64c41282a9969b646f676decbd0acbf287696996ea6d59062"
+        },
+        {
+          "path": "pox/lib/packet/mpls.py",
+          "sha256": "e4800f64a868f7b85870ff2987c75458db2d27f2aa8bf0312192391e09848539"
+        },
+        {
+          "path": "pox/lib/packet/packet_base.py",
+          "sha256": "6af58e41f1c2b912e324ad80c1b96c0b48de83f4d23c196672b010d9a7690a5b"
+        },
+        {
+          "path": "pox/lib/packet/packet_utils.py",
+          "sha256": "6cbc80378b6edee336f1475cf6774293986890cfa5ea72a7baaac01aa03f50b0"
+        },
+        {
+          "path": "pox/lib/packet/rip.py",
+          "sha256": "91ecd4e829fa05bb1bd9a0ea3383c4186165bc6ec13049d96fa7e3f14431b953"
+        },
+        {
+          "path": "pox/lib/packet/tcp.py",
+          "sha256": "ef3a043004967dcb8562b7c156bee5d15a60db8eacd18ae4748009a95ee0d087"
+        },
+        {
+          "path": "pox/lib/packet/udp.py",
+          "sha256": "5b0c32f57d80d805d7d58f7bc27196816faf4a54499ef5a94fabfafc0b242a9f"
+        },
+        {
+          "path": "pox/lib/packet/vlan.py",
+          "sha256": "52332bd1d9fe9a3b686ab56e6b74815fa14cad7ee08c22d4c4b11d741bb058b1"
+        },
+        {
+          "path": "pox/lib/recoco/__init__.py",
+          "sha256": "af5ca32a13d6a765162efd142777e79d018b01dc047da317a56e6ecdbe5b4981"
+        },
+        {
+          "path": "pox/lib/recoco/consumer.py",
+          "sha256": "da2f5aab3ad67717fb72b63e4261adb6cebf562ac8088a9a1efb6479a0c11e53"
+        },
+        {
+          "path": "pox/lib/recoco/events.py",
+          "sha256": "dd445db128b66270aad8b596316b458ef88100f95b0ec2c1a7fa2277eca4122d"
+        },
+        {
+          "path": "pox/lib/recoco/examples.py",
+          "sha256": "7de22bd4fef0d95bf312d8e796ad41e7a93cf5f038d0f639bae28f992f4f2f13"
+        },
+        {
+          "path": "pox/lib/recoco/recoco.py",
+          "sha256": "e1a2af77eb8334c2b6ecee9ee488bdae905a2a78d07b75caf652017e6c74865b"
+        },
+        {
+          "path": "pox/lib/revent/__init__.py",
+          "sha256": "8146b2e3fdc5345a694d4a8b5b8d2177fd2d9deaf34822b1af9320c0679e1a2e"
+        },
+        {
+          "path": "pox/lib/revent/revent.py",
+          "sha256": "2e56556fd0e963a620c83b69106753656f92af797049115b2ba00991f5c649f7"
+        },
+        {
+          "path": "pox/lib/socketcapture.py",
+          "sha256": "ae87779d20970b47d0a3a7c9c5c094a1e1d0a0f6ffc291687dabda9fe30af4b3"
+        },
+        {
+          "path": "pox/lib/threadpool.py",
+          "sha256": "93eedd9e1968a669682ddf4231eb1f224aa81e24b51ad99e6cd6a6dd785883a0"
+        },
+        {
+          "path": "pox/lib/util.py",
+          "sha256": "107b08cf674366477be740f10966977c16b84568032d8e2578777ae9028b02c2"
+        },
+        {
+          "path": "pox/openflow/__init__.py",
+          "sha256": "83ff75a4d9681722a85c20943d4ac518a721593a7a72603bb1332f594be8acc9"
+        },
+        {
+          "path": "pox/openflow/bypassmanager.py",
+          "sha256": "439ee45910bf26aeca5b8aff0fde4fd5fdcf196fb642117706d0adeda928ecf3"
+        },
+        {
+          "path": "pox/openflow/debug.py",
+          "sha256": "3cc6fd77db0731d9969e49deaf939e3228f2358469fbec58d0a6b4cd583230b5"
+        },
+        {
+          "path": "pox/openflow/libpof_02.py",
+          "sha256": "985167b7ca340f4f972dbf8d38090e85bcdd0915ddb41e7e0669699c49a41f4d"
+        },
+        {
+          "path": "pox/openflow/pmdatabase.py",
+          "sha256": "3f3af58295d3923f72eceaaa3e37f663e51fdc35705e11bd70322ce6f2739502"
+        },
+        {
+          "path": "pox/openflow/pof_01.py",
+          "sha256": "7f4074c77a96e6d0f607e38bdeda1071d12298d2b3fe648f880b7d9bf6558c5d"
+        },
+        {
+          "path": "pox/openflow/pofmanager.py",
+          "sha256": "f288266fba1a7383ced3d01c03cf142d2601a697b38d1ec3f757f49f2a3ac85c"
+        },
+        {
+          "path": "pox/openflow/util.py",
+          "sha256": "a885d45bbfb4e465fef3a1ce3c903cc1a3dbea508598b91ffd9449aac3340eaf"
+        },
+        {
+          "path": "pox/py.py",
+          "sha256": "bad4267bbe06a46e63c8eb573ba39ff2a8a939ac5917dce1a9ac22457435540c"
+        }
+      ]
+    }
+  ]
+}

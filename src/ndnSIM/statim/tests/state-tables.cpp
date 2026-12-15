@@ -159,6 +159,39 @@ void pendingUsesEachIngressInsertionTimeAndLifetime()
   clock.advance(milliseconds(1));
   table.insert(interest(Name("/repeat"), 4, milliseconds(10)), 4);
   expectPorts(table.takeDataMatchPorts(Name("/repeat")), {3, 4});
+
+  Lifetime lease;
+  table.insert(interest(Name("/trace"), 7, milliseconds(20)), 3);
+  table.insert(interest(Name("/trace/1"), 8, milliseconds(1)), 4);
+  clock.advance(milliseconds(1));
+  CHECK(table.takeLiveTraceMatchPorts(Name("/trace/1"), &lease).empty());
+  CHECK(lease == Lifetime::zero());
+  expectPorts(table.takeLiveTraceMatchPorts(Name("/trace"), &lease), {3});
+  CHECK(lease == milliseconds(20));
+  table.insert(interest(Name("/trace/2"), 9, milliseconds(8)), 5);
+  table.insert(interest(Name("/trace/2"), 10, milliseconds(2)), 6);
+  clock.advance(milliseconds(2));
+  expectPorts(table.takeLiveTraceMatchPorts(Name("/trace/2")), {5});
+
+  table.insert(interest(Name("/trace/3"), 11, milliseconds(1)), 3);
+  clock.advance(milliseconds(2));
+  table.insert(interest(Name("/trace/3"), 12, milliseconds(20)), 4);
+  table.insert(interest(Name("/trace/3"), 13, milliseconds(30)), 6);
+  clock.advance(milliseconds(1));
+  expectPorts(table.takeLiveTraceMatchPorts(Name("/trace/3"), &lease), {4, 6});
+  CHECK(lease == milliseconds(20));
+
+  table.insert(interest(Name("/trace/4"), 14, milliseconds(1)), 3);
+  table.insert(interest(Name("/trace/4"), 15, milliseconds(15)), 3);
+  clock.advance(milliseconds(1));
+  expectPorts(table.takeLiveTraceMatchPorts(Name("/trace/4"), &lease), {3});
+  CHECK(lease == milliseconds(15));
+
+  Port selected = 0;
+  table.insert(interest(Name("/trace/5"), 16, milliseconds(20)), 7);
+  table.insert(interest(Name("/trace/5"), 17, milliseconds(200)), 2);
+  expectPorts(table.takeLiveTraceMatchPorts(Name("/trace/5"), &lease, &selected), {2, 7});
+  CHECK(selected == 7 && lease == milliseconds(20));
 }
 
 void pendingConsumptionDoesNotIndependentlyExpire()

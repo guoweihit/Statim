@@ -31,6 +31,7 @@
 
 
 #include <iomanip>
+#include <limits>
 
 NS_LOG_COMPONENT_DEFINE("ndn.kite.KitePullConsumer");
 
@@ -49,7 +50,8 @@ KitePullConsumer::GetTypeId(void)
       .AddConstructor<KitePullConsumer>()
 
       .AddAttribute("Frequency", "Frequency of interest packets", StringValue("1.0"),
-                    MakeDoubleAccessor(&KitePullConsumer::m_frequency), MakeDoubleChecker<double>())
+                    MakeDoubleAccessor(&KitePullConsumer::m_frequency),
+                    MakeDoubleChecker<double>(std::numeric_limits<double>::min(), 1e9))
 
       .AddAttribute("Randomize",
                     "Type of send time randomization: none (default), uniform, exponential",
@@ -133,7 +135,7 @@ KitePullConsumer::StopApplication()
         ++neverSatTotal;
     }
     std::cerr << "[RUN_LOSS] unique_sent=" << m_seqFirstSent.size()
-              << " never_satisfied_total=" << neverSatTotal << std::endl;
+              << " never_satisfied_total=" << neverSatTotal << " node=" << GetNode()->GetId() << std::endl;
   }
 
   Consumer::StopApplication();

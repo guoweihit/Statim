@@ -1,0 +1,15 @@
+# Router and endpoint userspace (Python, iproute2, procps). Built switch and C++ libraries are mounted at run time.
+FROM ubuntu:24.04@sha256:fe81560990fae86dc4743202b2cb4d3df98d0bcf949173cecef15ce1127ef852
+ARG DEBIAN_FRONTEND=noninteractive
+RUN --mount=type=cache,target=/var/cache/apt/archives,sharing=locked \
+    set -eu; \
+    rm -f /etc/apt/apt.conf.d/docker-clean; \
+    cp /etc/apt/sources.list.d/ubuntu.sources /tmp/original.sources; \
+    for mirror in us.archive.ubuntu.com archive.ubuntu.com security.ubuntu.com; do \
+        sed "s|archive.ubuntu.com|$mirror|g" /tmp/original.sources > /etc/apt/sources.list.d/ubuntu.sources; \
+        if apt-get -o Acquire::Retries=2 update \
+            && apt-get -o Acquire::Retries=2 install -y --no-install-recommends python3 iproute2 procps; then \
+            rm -rf /var/lib/apt/lists/*; exit 0; \
+        fi; \
+    done; exit 1
+WORKDIR /tmp

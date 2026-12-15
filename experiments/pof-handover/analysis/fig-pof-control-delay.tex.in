@@ -1,0 +1,53 @@
+\begin{tikzpicture}
+  % Data: curve-summary.csv, 30 cold starts per arm and RTT.
+  % Columns give sample means and pointwise 95% Student-t interval half-widths, in ms.
+  \pgfplotstableread{
+    rtt   off       offCI    on       onCI   idx
+@ROWS@
+  }\pofEndpointMeans
+  \pgfplotsset{
+    pof interval/.style={
+      error bars/y dir=both, error bars/y explicit,
+      error bars/error bar style={solid,thin}
+    },
+    pof ticks/.style={
+      tick label style={font=\statimlabelfont,/pgf/number format/1000 sep={}},
+      label style={font=\statimfigurefont}, scaled ticks=false
+    }
+  }
+  \begin{axis}[
+      pof ticks, width=0.92\linewidth, height=6.5cm,
+      xlabel={Added control-link RTT (ms)}, ylabel={@Y_LABEL@},
+      xmin=-60, xmax=2060, ymin=0, ymax=4100,
+      xtick={0,500,1000,1500,2000}, ytick={0,1000,2000,3000,4000},
+      grid=major, grid style={black!12},
+      legend columns=1, legend cell align=left,
+      legend style={font=\statimlabelfont,draw=black,at={(0.5,1.04)},anchor=south}
+    ]
+    \addplot+[black,thick,solid,mark=triangle*,mark size=2pt,
+              mark options={solid,fill=white},pof interval]
+      table[x=rtt,y=off,y error=offCI]{\pofEndpointMeans};
+    \addlegendentry{Dual-FIB forwarding disabled}
+    \addplot+[black,thick,densely dashed,mark=square*,mark size=1.8pt,
+              mark options={solid,fill=white},pof interval]
+      table[x=rtt,y=on,y error=onCI]{\pofEndpointMeans};
+    \addlegendentry{Dual-FIB forwarding enabled}
+    \coordinate (pofInset) at (rel axis cs:0.11,0.88);
+  \end{axis}
+  % The inset shows the same enabled observations as discrete settings.
+  \begin{axis}[
+      pof ticks, at={(pofInset)}, anchor=north west, scale only axis,
+      width=0.35\linewidth, height=1.22cm, axis background/.style={fill=white},
+      title={Enabled (ms)}, title style={font=\statimlabelfont,yshift=-2pt},
+      xmin=-0.45, xmax=6.45, ymin=110, ymax=130,
+      xtick={0,1,2,3,4,5,6}, xticklabels from table={\pofEndpointMeans}{rtt},
+      xticklabel style={rotate=50,anchor=north east,inner sep=1pt},
+      ytick={110,120,130}, ymajorgrids, grid style={black!12},
+      tick align=outside, major tick length=2pt
+    ]
+    \addplot+[black,only marks,mark=square*,mark size=1.5pt,
+              mark options={solid,fill=white},pof interval]
+      table[x=idx,y=on,y error=onCI]{\pofEndpointMeans};
+  \end{axis}
+@COUNTS@
+\end{tikzpicture}

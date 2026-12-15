@@ -8,7 +8,6 @@
 软件具有独立的引用身份。
 
 配套论文：**Statim: Enabling low-latency data-plane-initiated routing on SDN-based NDN forwarders**。
-论文发表状态：**未发表（Unpublished）**。
 
 报告实验时还应标明[实验指南](docs/experiments.zh-CN.md)所述的配置和运行记录。
 单独发布的数据集提供自身的引用信息。

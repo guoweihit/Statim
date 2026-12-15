@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Read recorded measurements using manifest identities and log field names."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 import csv
 import io
 import json
@@ -29,9 +29,13 @@ OPTION_NAMES = {
     "tracePathHops": "trace_path_hops", "consumerJoin": "consumer_join",
     "lambda": "arrival_rate_per_s", "Tc": "controller_delay_s",
     "arrivalCount": "arrival_count", "burst": "initial_burst",
+    "moduleServicePps": "module_service_pps", "moduleQueueSlots": "module_queue_slots",
+    "moveGapMs": "second_move_gap_ms", "traceSameFace": "trace_same_face",
 }
 BOOLEAN_FIELDS = {"temporary_forwarding", "interest_reforwarding", "consumer_retransmissions",
-                  "generation_guard"}
+                  "generation_guard", "trace_same_face"}
+VECTOR_OPTIONS = {"backboneDelaysMs": "backbone_delay_ms", "backboneRatesMbps": "backbone_rate_mbps",
+                  "routerInstallMs": "router_install_delay_ms", "routerConfirmMs": "router_confirm_delay_ms"}
 
 
 def kv(line):
@@ -66,7 +70,9 @@ def parameters(job):
         for arg in job.get("argv", []):
             if arg.startswith("--") and "=" in arg:
                 name, value = arg[2:].split("=", 1)
-                if name != "outputPrefix":
+                if name in VECTOR_OPTIONS:
+                    result[VECTOR_OPTIONS[name]] = [float(v) for v in value.split(",")]
+                elif name != "outputPrefix":
                     result[OPTION_NAMES.get(name, name)] = scalar(value)
         if any(arg.startswith("--retxTime=") for arg in job.get("argv", [])):
             result.setdefault("initial_rtt_estimate_s", result["interest_lifetime_s"])
@@ -94,17 +100,17 @@ def canonical_parameters(target, recorded):
         if "completion_notice_loss" in result and result["completion_notice_loss"] != value:
             raise ValueError("Recorded completion-notice loss settings disagree")
         result["completion_notice_loss"] = value
-    if target in ("statim-grid", "statim-path", "kite-grid"):
+    if target in ("statim-grid", "statim-path", "kite-grid", "kite-path"):
         if "run" in result:
             value = result.pop("run")
             if "seed" in result and result["seed"] != value:
                 raise ValueError("Recorded seed and scenario RNG run index disagree")
             result["seed"] = value
-        path = target == "statim-path"
-        result.setdefault("system", "nfd-kite" if target == "kite-grid" else "statim")
+        path = target in ("kite-path", "statim-path")
+        result.setdefault("system", "nfd-kite" if target.startswith("kite-") else "statim")
         result.setdefault("scenario", "path" if path else "handover")
         result.setdefault("topology", "router-chain" if path else "six-router")
-        if path:
+        if target == "statim-path":
             # statim-path sets a 1000-Interest budget; its helper supplies the
             # remaining fixed control policy in both recorded source versions.
             for name, value in dict(interest_reforwarding_limit=1000, generation_guard=False,
@@ -132,7 +138,7 @@ def csv_rows(text, delimiter=","):
 def tagged(text):
     result = defaultdict(list)
     for line in text.splitlines():
-        match = re.match(r"^\[([A-Z_]+)\]", line)
+        match = re.match(r"^\[([A-Z][A-Z0-9_]*)\]", line)
         if match:
             result[match[1]].append(kv(line))
     return result
@@ -178,10 +184,18 @@ def simulation(text):
     for row in tags["HO_DELAY"]:
         sent = finite_number(row.get("TI_sent"))
         if sent is not None and sent >= handover - 1e-6:
-            candidates.append((sent, row.get("delay", "").removesuffix("ms")))
+            candidates.append((sent, row))
     if candidates:
-        raw_value = min(candidates, key=lambda item: item[0])[1]
+        row = min(candidates, key=lambda item: item[0])[1]
+        raw_value = row.get("delay", "").removesuffix("ms")
         metrics["handover_delay_ms"] = numeric(raw_value, "handover_delay_ms", issues)
+        if "delay_ns" in row:
+            if not re.fullmatch(r"[0-9]+", row["delay_ns"]):
+                raise ValueError("Invalid integer delay_ns in HO_DELAY")
+            ticks = int(row["delay_ns"])
+            if ticks >= 2**63 or metrics["handover_delay_ms"] != float(format(ticks / 1e6, ".3f")):
+                raise ValueError("Inconsistent delay and delay_ns in HO_DELAY")
+            metrics["handover_delay_ns"] = ticks
     else:
         issues.append(dict(severity="warning", field="handover_delay_ms",
                            reason="handover_completion_unobserved",
@@ -273,7 +287,7 @@ def path_observations_from_tags(tags, handover, issues):
     return metrics, observed
 
 
-def occupancy(summary_text, json_text, residence_path=None):
+def occupancy(summary_text, json_text, residence_path=None, *, capacity_curves=False):
     rows = csv_rows(summary_text)
     if len(rows) != 1:
         raise ValueError("Expected one occupancy summary row")
@@ -304,15 +318,26 @@ def occupancy(summary_text, json_text, residence_path=None):
         if metrics.get("time_weighted_mean") is not None else None)
     if metrics["relative_deviation_from_stationary_occupancy"] is None:
         numeric(row.get("time_weighted_mean"), "relative_deviation_from_stationary_occupancy", issues)
+    if capacity_curves and residence_path is None:
+        raise ValueError("Capacity analysis requires the per-prefix residence trace")
     if residence_path is not None:
-        observations.append(verify_residence(residence_path, row))
+        trace = verify_residence(residence_path, row)
+        observations.append(trace)
+        if capacity_curves:
+            if not trace["deterministic_delay_observed"]:
+                raise ValueError("Capacity analysis requires every residence to match w at nanosecond resolution")
+            if trace["arrivals_at_zero"] != int(row["burst_count"]):
+                raise ValueError("Capacity analysis requires B distinct prefixes to arrive at time zero")
+            metrics["initial_window_peak"] = trace["initial_window_peak"]
     return metrics, observations, issues
 
 
 def verify_residence(path, summary):
     """Recompute trajectory counts, residence integral and peak for the actual run."""
-    ids, events, durations = set(), [], []
-    tc = float(summary["tc_s"])
+    ids, durations = set(), []
+    arrivals, completions = Counter(), Counter()
+    w_ns = round(float(summary["tc_s"]) * 1e9)
+    fixed = w_ns > 0
     with path.open(encoding="utf-8", newline="") as stream:
         for row in csv.DictReader(stream):
             a, b, duration = [finite_number(row.get(name)) for name in ("arrival_s", "completion_s", "residence_s")]
@@ -321,15 +346,21 @@ def verify_residence(path, summary):
             if row["prefix_id"] in ids or row["seed"] != summary["seed"]:
                 raise ValueError("Residence sample identities must be unique and match the run seed")
             ids.add(row["prefix_id"])
-            if b < a or not math.isclose(b - a, duration, abs_tol=1e-8, rel_tol=1e-8):
+            if a < 0 or b < a or not math.isclose(b - a, duration, abs_tol=1e-8, rel_tol=1e-8):
                 raise ValueError("Residence duration must match completion minus arrival")
             durations.append(duration)
-            # All arrivals are scheduled before generated completion callbacks.
-            events.extend(((a, 0, 1), (b, 1, -1)))
-    active, peak = 0, 0
-    for _, _, delta in sorted(events):
-        active += delta
+            start, end = round(a * 1e9), round(b * 1e9)
+            arrivals[start] += 1
+            completions[end] += 1
+            fixed = fixed and end - start == w_ns and round(duration * 1e9) == w_ns
+    active = peak = half_open_peak = 0
+    for tick in sorted(arrivals.keys() | completions.keys()):
+        active += arrivals[tick]
+        # ns-3 pre-schedules the arrivals before the completion callbacks at the same tick.
         peak = max(peak, active)
+        active -= completions[tick]
+        # [start, end) counts only the entries still resident after both events.
+        half_open_peak = max(half_open_peak, active)
     area = math.fsum(durations)
     checks = dict(samples_match_arrival_count=len(ids) == int(summary["arrival_count"]),
                   final_occupancy_empty=active == 0,
@@ -340,7 +371,9 @@ def verify_residence(path, summary):
     if not all(checks.values()):
         raise ValueError("Residence reconstruction mismatch: " + json.dumps(checks))
     return dict(name="raw_residence_reconstruction", samples=len(ids), checks=checks,
-                deterministic_delay_observed=all(math.isclose(value, tc, rel_tol=1e-8, abs_tol=1e-8) for value in durations))
+                simulator_peak=peak, half_open_peak=half_open_peak, arrivals_at_zero=arrivals[0],
+                initial_window_peak=sum(n for tick, n in arrivals.items() if tick < w_ns),
+                deterministic_delay_observed=fixed)
 
 
 def microbenchmark(text):
@@ -366,6 +399,19 @@ def mechanism_cases(target, stdout):
         rows = csv_rows(stdout, "\t" if target == "lpm-consistency" else ",")
         if not rows:
             raise ValueError("Case output requires records")
+        if target == "statim-controller-faults":
+            terminal = {"expected_lookup_port", "temporary_lookup_port", "expected_temporary_lookup_port",
+                        "pending_route_count"}
+            for row in rows:
+                if terminal.intersection(row):
+                    if not terminal.issubset(row):
+                        raise ValueError("Incomplete controller-fault terminal observations")
+                    if row["pass"] in ("1", "true") and (
+                        int(row["lookup_port"]) != int(row["expected_lookup_port"]) or
+                        int(row["temporary_lookup_port"]) != int(row["expected_temporary_lookup_port"]) or
+                        int(row["temporary_fib_size"]) != 0
+                    ):
+                        raise ValueError("Controller-fault PASS contradicts final FIB lookups: " + row["case"])
         return [dict(name=row.get("case", "case"), holds=row.get("pass") in ("1", "true"),
                      details=row) for row in rows]
     if target == "state-table-tests":

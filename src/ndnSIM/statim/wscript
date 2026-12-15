@@ -6,6 +6,7 @@ def build(bld):
         ('statim-grid', 'scenarios/statim-grid.cpp'),
         ('kite-grid', 'scenarios/kite-grid.cpp'),
         ('statim-path', 'scenarios/statim-path.cpp'),
+        ('kite-path', 'scenarios/kite-path.cpp'),
         ('statim-controller-faults', 'tests/controller-faults.cpp'),
         ('temporary-fib-occupancy', 'tests/temporary-fib-occupancy.cpp'),
         ('lpm-consistency', 'tests/lpm-consistency.cpp'),

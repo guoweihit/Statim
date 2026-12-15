@@ -5,7 +5,7 @@
 #define STATIM_TEMPORARY_CONTROLLER_HPP
 
 #include "ns3/ndnSIM/statim/control/control-message.hpp"
-#include "ns3/ndnSIM/statim/state/temporary-forwarding-table.hpp"
+#include "ns3/ndnSIM/statim/state/pending-routes.hpp"
 
 #include "ns3/event-id.h"
 
@@ -47,11 +47,11 @@ public:
 
   LocalRouteController();
 
-  ::ns3::ndn::statim::TemporaryForwardingTable& getTemporaryFib() { return m_temporaryFib; }
+  ::ns3::ndn::statim::TemporaryForwardingTable& getTemporaryFib() { return m_routes.table(); }
 
   const ::ns3::ndn::statim::TemporaryForwardingTable& getTemporaryFib() const
   {
-    return m_temporaryFib;
+    return m_routes.table();
   }
 
   size_t fibSize() const;
@@ -112,10 +112,7 @@ private:
     ControlMessage msg;
   };
 
-  ::ns3::ndn::statim::TemporaryForwardingTable m_temporaryFib;
-  std::map<::ndn::Name, uint64_t> m_seqMap;
-  std::map<::ndn::Name, uint64_t> m_highestSeenSeq;
-  std::map<::ndn::Name, Time> m_routeExpiries;
+  PendingRoutes m_routes;
   std::map<::ndn::Name, EventId> m_lifetimeTimers;
   std::map<::ndn::Name, PendingControllerRequest> m_pendingControllerRequests;
   Time m_controllerDelay;

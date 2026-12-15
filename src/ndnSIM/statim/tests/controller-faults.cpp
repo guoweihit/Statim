@@ -32,7 +32,10 @@ struct CaseResult
   std::string expectedOutcome;
   bool pass;
   int lookupPort;
+  int expectedLookupPort;
+  int temporaryLookupPort;
   size_t temporaryFibSize;
+  size_t pendingRouteCount;
   bool hasApplied;
   uint64_t appliedSeq;
   uint16_t appliedPort;
@@ -134,21 +137,32 @@ public:
     header.setType(PacketType::INTEREST);
     header.setOutPorts(0);
     PipelineResult result = flowSwitch.processPacket(header);
-    if (result.dropped || result.outputPorts.size() != 1)
+    if (result.dropped || result.outputPorts.empty())
     {
       return -1;
     }
-    return static_cast<int>(*result.outputPorts.begin());
+    return result.outputPorts.size() == 1 ? static_cast<int>(*result.outputPorts.begin()) : -2;
   }
 
-  CaseResult capture(const std::string& name, const std::string& expected) const
+  CaseResult capture(const std::string& name, const std::string& expected, int expectedLookupPort)
   {
     CaseResult result;
     result.name = name;
     result.expectedOutcome = expected;
-    result.pass = false;
+    result.expectedLookupPort = expectedLookupPort;
     result.lookupPort = lookup();
-    result.temporaryFibSize = temporary.fibSize();
+    auto& fib = temporary.getTemporaryFib();
+    const auto* entry = fib.findLongestPrefix(::ndn::Name(prefix).append("object"));
+    result.temporaryLookupPort = -1;
+    if (entry) {
+      const auto& hops = entry->getNextHops();
+      result.temporaryLookupPort = hops.size() == 1 ? static_cast<int>(hops.begin()->first) : -2;
+    }
+    result.temporaryFibSize = fib.size();
+    result.pendingRouteCount = temporary.fibSize();
+    // Each case ends after confirmation, withdrawal or expiry of the temporary route.
+    result.pass = result.lookupPort == expectedLookupPort && result.temporaryLookupPort == -1 &&
+                  result.temporaryFibSize == 0;
     result.hasApplied = central.getHighestApplied(prefix, result.appliedSeq, result.appliedPort);
     if (!result.hasApplied)
     {
@@ -201,14 +215,15 @@ static CaseResult caseNormal()
       synchronousPrefix, synchronousHeader.getNameHashes(), synchronousPrefix.size(), 3, 1,
       ::ndn::time::milliseconds(100));
   bool synchronousClean = synchronousAccepted && synchronousAckAccepted &&
+                          synchronous.getTemporaryFib().findExact(synchronousPrefix) == nullptr &&
                           synchronous.fibSize() == 0 && synchronous.pendingRequestCount() == 0;
 
   Fixture f;
   bool accepted = f.trace(1, 3);
   runUntil(MilliSeconds(100));
-  CaseResult r = f.capture("normal", "recovered");
-  r.pass = synchronousClean && synchronous.getCounters().controllerRetries == 0 &&
-           accepted && r.lookupPort == 3 && r.temporaryFibSize == 0 && r.hasApplied &&
+  CaseResult r = f.capture("normal", "recovered", 3);
+  r.pass = r.pass && synchronousClean && synchronous.getCounters().controllerRetries == 0 &&
+           accepted && r.hasApplied &&
            r.appliedSeq == 1 && r.appliedPort == 3 && r.central.flowModsApplied == 1 &&
            r.central.syncAcksSent == 1 && r.ackAccepted == 1;
   Simulator::Destroy();
@@ -223,8 +238,8 @@ static CaseResult caseDuplicateSameSeq()
   Simulator::Schedule(MilliSeconds(1), &FlowTableController::submitFlowUpdate, &f.central,
                       duplicate);
   runUntil(MilliSeconds(100));
-  CaseResult r = f.capture("duplicate_same_seq", "idempotent");
-  r.pass = accepted && r.lookupPort == 4 && r.flowApplyCallbacks == 1 &&
+  CaseResult r = f.capture("duplicate_same_seq", "idempotent", 4);
+  r.pass = r.pass && accepted && r.flowApplyCallbacks == 1 &&
            r.central.duplicatePacketIns == 1 && r.central.duplicateFlowModEventsSuppressed == 1 &&
            r.central.idempotentAckReplays == 1;
   Simulator::Destroy();
@@ -242,8 +257,8 @@ static CaseResult caseOldControlLate()
   Simulator::Schedule(MilliSeconds(2), &Fixture::probeTempNextHops, &f, static_cast<uint16_t>(6),
                       static_cast<uint16_t>(5));
   runUntil(MilliSeconds(120));
-  CaseResult r = f.capture("old_control_late", "stale-rejected");
-  r.pass = first && r.lookupPort == 6 && r.flowApplyCallbacks == 1 && r.hasApplied &&
+  CaseResult r = f.capture("old_control_late", "stale-rejected", 6);
+  r.pass = r.pass && first && r.flowApplyCallbacks == 1 && r.hasApplied &&
            r.appliedSeq == 2 && r.appliedPort == 6 && r.central.stalePacketInsRejected == 1 &&
            r.tempProbeHopCount == 1 && r.tempProbeHasExpectedPort && !r.tempProbeHasOldPort;
   Simulator::Destroy();
@@ -259,8 +274,8 @@ static CaseResult caseOldFlowModLate()
   Simulator::Schedule(MilliSeconds(1), &Fixture::traceEvent, &f, static_cast<uint64_t>(2),
                       static_cast<uint16_t>(8));
   runUntil(MilliSeconds(120));
-  CaseResult r = f.capture("old_flowmod_late", "stale-event-suppressed");
-  r.pass = first && r.lookupPort == 8 && r.flowApplyCallbacks == 1 && r.hasApplied &&
+  CaseResult r = f.capture("old_flowmod_late", "stale-event-suppressed", 8);
+  r.pass = r.pass && first && r.flowApplyCallbacks == 1 && r.hasApplied &&
            r.appliedSeq == 2 && r.appliedPort == 8 && r.central.staleFlowModEventsSuppressed == 1;
   Simulator::Destroy();
   return r;
@@ -272,8 +287,8 @@ static CaseResult caseControlDropOnce()
   f.central.setControlDropFirstN(1);
   bool accepted = f.trace(1, 9);
   runUntil(MilliSeconds(150));
-  CaseResult r = f.capture("control_drop_once", "retry-recovered");
-  r.pass = accepted && r.lookupPort == 9 && r.temporaryFibSize == 0 && r.central.packetInsDropped == 1 &&
+  CaseResult r = f.capture("control_drop_once", "retry-recovered", 9);
+  r.pass = r.pass && accepted && r.central.packetInsDropped == 1 &&
            r.temporary.controllerRetries == 1 && r.temporary.temporaryRouteWithdrawals == 0 &&
            r.central.flowModsApplied == 1;
   Simulator::Destroy();
@@ -286,8 +301,8 @@ static CaseResult caseFlowModDropOnce()
   f.central.setFlowModDropFirstN(1);
   bool accepted = f.trace(1, 10);
   runUntil(MilliSeconds(150));
-  CaseResult r = f.capture("flowmod_drop_once", "retry-recovered");
-  r.pass = accepted && r.lookupPort == 10 && r.temporaryFibSize == 0 && r.central.flowModsDropped == 1 &&
+  CaseResult r = f.capture("flowmod_drop_once", "retry-recovered", 10);
+  r.pass = r.pass && accepted && r.central.flowModsDropped == 1 &&
            r.temporary.controllerRetries == 1 && r.central.flowModsApplied == 1;
   Simulator::Destroy();
   return r;
@@ -299,8 +314,8 @@ static CaseResult caseAckDropOnce()
   f.central.setSyncAckDropFirstN(1);
   bool accepted = f.trace(1, 11);
   runUntil(MilliSeconds(150));
-  CaseResult r = f.capture("ack_drop_once", "ack-replay-recovered");
-  r.pass = accepted && r.lookupPort == 11 && r.temporaryFibSize == 0 && r.central.syncAcksDropped == 1 &&
+  CaseResult r = f.capture("ack_drop_once", "ack-replay-recovered", 11);
+  r.pass = r.pass && accepted && r.central.syncAcksDropped == 1 &&
            r.temporary.controllerRetries == 1 && r.central.flowModsApplied == 1 &&
            r.flowApplyCallbacks == 1 && r.central.idempotentAckReplays == 1;
   Simulator::Destroy();
@@ -313,8 +328,8 @@ static CaseResult caseControlDropAll()
   f.central.setControlLossRate(1.0);
   bool accepted = f.trace(1, 12);
   runUntil(MilliSeconds(150));
-  CaseResult r = f.capture("control_drop_all", "retry-exhausted-withdraw");
-  r.pass = accepted && r.lookupPort == -1 && r.temporaryFibSize == 0 && !r.hasApplied &&
+  CaseResult r = f.capture("control_drop_all", "retry-exhausted-withdraw", -1);
+  r.pass = r.pass && accepted && !r.hasApplied &&
            r.temporary.controllerRetries == 1 && r.temporary.temporaryRouteWithdrawals == 1 &&
            r.central.flowModsApplied == 0;
   Simulator::Destroy();
@@ -327,8 +342,8 @@ static CaseResult caseFlowModDropAll()
   f.central.setFlowModLossRate(1.0);
   bool accepted = f.trace(1, 13);
   runUntil(MilliSeconds(150));
-  CaseResult r = f.capture("flowmod_drop_all", "retry-exhausted-withdraw");
-  r.pass = accepted && r.lookupPort == -1 && r.temporaryFibSize == 0 && !r.hasApplied &&
+  CaseResult r = f.capture("flowmod_drop_all", "retry-exhausted-withdraw", -1);
+  r.pass = r.pass && accepted && !r.hasApplied &&
            r.temporary.controllerRetries == 1 && r.temporary.temporaryRouteWithdrawals == 1 &&
            r.central.flowModsApplied == 0;
   Simulator::Destroy();
@@ -341,8 +356,8 @@ static CaseResult caseAckDropAll()
   f.central.setSyncAckLossRate(1.0);
   bool accepted = f.trace(1, 14);
   runUntil(MilliSeconds(150));
-  CaseResult r = f.capture("ack_drop_all", "retry-exhausted-flow-present");
-  r.pass = accepted && r.lookupPort == 14 && r.temporaryFibSize == 0 && r.hasApplied &&
+  CaseResult r = f.capture("ack_drop_all", "retry-exhausted-flow-present", 14);
+  r.pass = r.pass && accepted && r.hasApplied &&
            r.appliedSeq == 1 && r.temporary.controllerRetries == 1 && r.temporary.temporaryRouteWithdrawals == 1 &&
            r.flowApplyCallbacks == 1;
   Simulator::Destroy();
@@ -358,8 +373,8 @@ static CaseResult caseOldAckRejected()
   Simulator::Schedule(MilliSeconds(20), &Fixture::traceEvent, &f, static_cast<uint64_t>(2),
                       static_cast<uint16_t>(16));
   runUntil(MilliSeconds(150));
-  CaseResult r = f.capture("old_ack_late", "local-stale-ack-rejected");
-  r.pass = first && r.lookupPort == 16 && r.hasApplied && r.appliedSeq == 2 &&
+  CaseResult r = f.capture("old_ack_late", "local-stale-ack-rejected", 16);
+  r.pass = r.pass && first && r.hasApplied && r.appliedSeq == 2 &&
            r.appliedPort == 16 && r.temporary.staleSyncAcksRejected >= 1 && r.ackRejected >= 1;
   Simulator::Destroy();
   return r;
@@ -377,8 +392,8 @@ static CaseResult caseConflictingDuplicate()
   Simulator::Schedule(MilliSeconds(2), &FlowTableController::submitFlowUpdate, &f.central,
                       lifetimeConflict);
   runUntil(MilliSeconds(100));
-  CaseResult r = f.capture("same_seq_conflict", "conflict-rejected");
-  r.pass = first && r.lookupPort == 17 && r.flowApplyCallbacks == 1 &&
+  CaseResult r = f.capture("same_seq_conflict", "conflict-rejected", 17);
+  r.pass = r.pass && first && r.flowApplyCallbacks == 1 &&
            r.central.duplicatePacketIns == 2 && r.central.conflictingPacketInsRejected == 2;
   Simulator::Destroy();
   return r;
@@ -398,9 +413,8 @@ static CaseResult caseSharedRouteExpiry()
   runUntil(MilliSeconds(78));
   bool beforeExpiry = f.temporary.getTemporaryFib().findExact(f.prefix) != nullptr && f.lookup() == 3;
   runUntil(MilliSeconds(1));
-  CaseResult r = f.capture("shared_route_expiry", "both-expire-at-local-deadline");
-  r.pass = accepted && beforeInstall && bothInstalled && beforeExpiry && r.lookupPort == -1 &&
-           r.temporaryFibSize == 0 && f.temporary.getTemporaryFib().findExact(f.prefix) == nullptr &&
+  CaseResult r = f.capture("shared_route_expiry", "both-expire-at-local-deadline", -1);
+  r.pass = r.pass && accepted && beforeInstall && bothInstalled && beforeExpiry && f.temporary.getTemporaryFib().findExact(f.prefix) == nullptr &&
            r.central.flowModsApplied == 1 && r.ackAccepted == 0;
   Simulator::Destroy();
   return r;
@@ -413,8 +427,8 @@ static CaseResult caseExpiredAtInstall()
   f.central.setControllerDelay(MilliSeconds(100));
   bool accepted = f.traceWithLifetime(1, 3, MilliSeconds(100));
   runUntil(MilliSeconds(110));
-  CaseResult r = f.capture("expired_at_install", "expired-flowmod-rejected");
-  r.pass = accepted && r.lookupPort == -1 && r.temporaryFibSize == 0 && !r.hasApplied &&
+  CaseResult r = f.capture("expired_at_install", "expired-flowmod-rejected", -1);
+  r.pass = r.pass && accepted && !r.hasApplied &&
            r.central.expiredFlowModsRejected == 1 && r.central.flowModsApplied == 0 &&
            r.flowApplyCallbacks == 0 && r.central.syncAckAttempts == 0 && r.ackAccepted == 0;
   Simulator::Destroy();
@@ -428,9 +442,8 @@ static CaseResult caseExpiredBeforeControl()
   f.central.setControlLegDelay(MilliSeconds(150));
   bool accepted = f.traceWithLifetime(1, 3, MilliSeconds(100));
   runUntil(MilliSeconds(170));
-  CaseResult r = f.capture("expired_before_control", "expired-request-rejected");
-  r.pass = accepted && r.lookupPort == -1 && r.temporaryFibSize == 0 &&
-           r.central.expiredPacketInsRejected == 1 && r.central.flowModAttempts == 0 &&
+  CaseResult r = f.capture("expired_before_control", "expired-request-rejected", -1);
+  r.pass = r.pass && accepted && r.central.expiredPacketInsRejected == 1 && r.central.flowModAttempts == 0 &&
            r.central.syncAckAttempts == 0 && r.ackAccepted == 0;
   Simulator::Destroy();
   return r;
@@ -449,9 +462,8 @@ static CaseResult caseRetryPreservesExpiry()
   runUntil(MilliSeconds(99));
   bool presentBeforeDeadline = f.lookup() == 3;
   runUntil(MilliSeconds(1));
-  CaseResult r = f.capture("retry_preserves_expiry", "retries-retain-original-deadline");
-  r.pass = accepted && presentBeforeDeadline && r.lookupPort == -1 && r.temporaryFibSize == 0 &&
-           r.central.flowModsApplied == 3 && r.temporary.controllerRetries == 2 &&
+  CaseResult r = f.capture("retry_preserves_expiry", "retries-retain-original-deadline", -1);
+  r.pass = r.pass && accepted && presentBeforeDeadline && r.central.flowModsApplied == 3 && r.temporary.controllerRetries == 2 &&
            r.central.syncAcksDropped == 3 && r.ackAccepted == 0;
   Simulator::Destroy();
   return r;
@@ -464,9 +476,8 @@ static CaseResult caseCompletionAfterExpiry()
   f.central.setSyncAckLegDelay(MilliSeconds(120));
   bool accepted = f.traceWithLifetime(1, 3, MilliSeconds(100));
   runUntil(MilliSeconds(150));
-  CaseResult r = f.capture("completion_after_expiry", "expired-completion-suppressed");
-  r.pass = accepted && r.lookupPort == -1 && r.temporaryFibSize == 0 &&
-           r.central.flowModsApplied == 1 && r.central.expiredSyncAcksSuppressed == 1 &&
+  CaseResult r = f.capture("completion_after_expiry", "expired-completion-suppressed", -1);
+  r.pass = r.pass && accepted && r.central.flowModsApplied == 1 && r.central.expiredSyncAcksSuppressed == 1 &&
            r.central.syncAcksSent == 0 && r.ackAccepted == 0;
   Simulator::Destroy();
   return r;
@@ -481,8 +492,8 @@ static CaseResult caseSameSeqExpiryConflict()
   runUntil(MilliSeconds(20));
   bool present = f.lookup() == 3;
   runUntil(MilliSeconds(80));
-  CaseResult r = f.capture("same_seq_expiry_conflict", "changed-deadline-is-payload-conflict");
-  r.pass = accepted && present && r.lookupPort == -1 && r.central.flowModsApplied == 1 &&
+  CaseResult r = f.capture("same_seq_expiry_conflict", "changed-deadline-is-payload-conflict", -1);
+  r.pass = r.pass && accepted && present && r.central.flowModsApplied == 1 &&
            r.central.conflictingPacketInsRejected == 1 && r.ackAccepted == 1;
   Simulator::Destroy();
   return r;
@@ -499,9 +510,8 @@ static CaseResult caseRefreshHasNewExpiry()
   runUntil(MilliSeconds(51));
   bool renewed = f.lookup() == 4 && f.temporary.getTemporaryFib().findExact(f.prefix) != nullptr;
   runUntil(MilliSeconds(49));
-  CaseResult r = f.capture("refresh_has_new_expiry", "new-generation-renews-both-tables");
-  r.pass = first && second && renewed && r.lookupPort == -1 && r.temporaryFibSize == 0 &&
-           r.central.flowModsApplied == 2 && r.ackAccepted == 0;
+  CaseResult r = f.capture("refresh_has_new_expiry", "new-generation-renews-both-tables", -1);
+  r.pass = r.pass && first && second && renewed && r.central.flowModsApplied == 2 && r.ackAccepted == 0;
   Simulator::Destroy();
   return r;
 }
@@ -513,8 +523,8 @@ static CaseResult caseSinkRejectionNoAck()
   f.central.setFlowModApplyCallback([](const ControlMessage&) { return false; });
   bool accepted = f.traceWithLifetime(1, 3, MilliSeconds(100));
   runUntil(MilliSeconds(110));
-  CaseResult r = f.capture("sink_rejection_no_ack", "rejected-install-has-no-success-notice");
-  r.pass = accepted && r.lookupPort == -1 && !r.hasApplied && r.central.flowModsApplied == 0 &&
+  CaseResult r = f.capture("sink_rejection_no_ack", "rejected-install-has-no-success-notice", -1);
+  r.pass = r.pass && accepted && !r.hasApplied && r.central.flowModsApplied == 0 &&
            r.central.flowModsRejectedBySink == 1 && r.central.syncAckAttempts == 0 && r.ackAccepted == 0;
   Simulator::Destroy();
   return r;
@@ -530,7 +540,8 @@ static void writeCsv(std::ostream& os, const std::vector<CaseResult>& results)
         "temp_control_packets,controller_retries,temporary_route_withdrawals,stale_trace,"
         "stale_ack,flow_apply_callbacks,ack_accepted,ack_rejected,"
         "temp_probe_hop_count,temp_probe_has_expected_port,temp_probe_has_old_port,"
-        "expired_control,expired_flowmod,expired_ack,flowmod_rejected_by_sink\n";
+        "expired_control,expired_flowmod,expired_ack,flowmod_rejected_by_sink,"
+        "expected_lookup_port,temporary_lookup_port,expected_temporary_lookup_port,pending_route_count\n";
   for (const auto& r : results)
   {
     os << r.name << ',' << r.expectedOutcome << ',' << (r.pass ? 1 : 0) << ',' << r.lookupPort
@@ -549,7 +560,8 @@ static void writeCsv(std::ostream& os, const std::vector<CaseResult>& results)
        << ',' << r.ackRejected << ',' << r.tempProbeHopCount << ','
        << (r.tempProbeHasExpectedPort ? 1 : 0) << ',' << (r.tempProbeHasOldPort ? 1 : 0) << ','
        << r.central.expiredPacketInsRejected << ',' << r.central.expiredFlowModsRejected << ','
-       << r.central.expiredSyncAcksSuppressed << ',' << r.central.flowModsRejectedBySink << '\n';
+       << r.central.expiredSyncAcksSuppressed << ',' << r.central.flowModsRejectedBySink << ','
+       << r.expectedLookupPort << ',' << r.temporaryLookupPort << ",-1," << r.pendingRouteCount << '\n';
   }
 }
 

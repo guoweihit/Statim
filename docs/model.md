@@ -14,8 +14,10 @@ For an Interest, the module records pending state and checks the content store.
 A content-store hit returns Data immediately.
 An accepted Interest with a cache miss receives the configured processing delay and proceeds to route lookup.
 
+The paper calls the lookup policy **dual-FIB forwarding** (`temporary_forwarding`). The simulator looks up the temporary FIB in both modes. With dual-FIB forwarding disabled, it ignores the result and uses the flow-table FIB for next-hop selection. Temporary entries, control requests and completion notices remain active. Re-forwarding saved Interests after an update (*pull*) has a separate switch.
+
 The module keeps a temporary FIB for locally accepted routing decisions.
-When temporary forwarding is enabled, a matching entry supplies the outgoing ports.
+When dual-FIB forwarding is enabled, a matching entry supplies the outgoing ports.
 Other Interests return to the pipeline, which looks up the controller-installed route in its flow-table FIB.
 The output-port bitmap carries a module decision through the pipeline.
 Ordinary Interest forwarding removes the ingress port from the outgoing set.
@@ -43,10 +45,9 @@ The Statim handover scenario exposes these policy settings, and the standalone c
 The path scenario uses a fixed control policy, recorded with its effective parameters in the run manifest.
 The [experiment guide](experiments.md) lists each setting's scope and the available functional checks.
 
-Interest reforwarding is a separate option.
 After accepting a routing update, Statim enumerates saved Interests under the updated prefix in name order, refreshes their nonces, and schedules direct sends to the new next hop at the current simulated time, up to the per-update limit.
 Eligibility follows the stored pending records, including records whose ingress lifetimes have elapsed since the last aggregation.
-The KITE-NFD reference selects matching PIT entries with a live ingress record and with the new face absent from their ingress and outgoing records.
+The NFD-KITE reference selects matching PIT entries with a live ingress record and with the new face absent from their ingress and outgoing records.
 It sends the saved Interest with its original nonce and packet lifetime, scheduling successive candidates at 1 ms offsets.
 These settings exercise the reforwarding behavior implemented by each stack.
 Consumer retransmission separately controls whether the consumer sends an outstanding sequence again.
@@ -63,7 +64,7 @@ The local controller owns update ordering and single-next-hop replacement policy
 | Flow-table FIB | Matches the encoded name fields in priority order. More represented prefix components give higher priority. The controller installs or replaces the route and its timeout. |
 | Content store | Uses exact-name lookup and an entry-count bound. Eviction first applies a coin-flip scan, then removes entries in container order until the bound is met. Capacity zero selects operation with caching disabled. |
 
-Data satisfaction and pending-Interest enumeration use the records stored at invocation; accepted Interest aggregation performs pending-record lifetime pruning.
+Before learning a route from Trace Data, the forwarder consumes the exact name match and checks each ingress against its own Interest lifetime. When same-name Trace Interests have different lifetimes, the first surviving ingress record in arrival order supplies both the next hop and its original lifetime. The Trace Data returns on every surviving ingress. A Trace Data with no live matching ingress cannot install a route. Ordinary Data matching and pending-Interest enumeration retain the baseline policy of pruning expired records on accepted aggregation.
 Those stored records can include ingress records whose lifetimes elapsed since the last accepted aggregation.
 The state containers use the ndn-cxx steady clock supplied by ndnSIM, and their unit checks inject a controlled clock.
 
@@ -96,13 +97,15 @@ The mobility scenarios use wired links, scheduled attachment changes, one mobile
 The controller service expresses decision-to-installation delay through event scheduling.
 Processing-delay sensitivity uses an independent timer for each accepted cache-miss Interest and each received Data packet.
 These timers can overlap across packets.
-The supplied 6744-microsecond setting is an added-latency input for this timer.
+The supplementary `processing_delay` sweep sets this timer to 6,744 μs. The main comparison sets it to zero. In §7.7, `module_contention` uses a single FIFO server at 9,152 packet visits/s. Its 64 slots include the packet in service. A full queue drops new arrivals.
 The flow-table pipeline, pending state, route updates, and counters execute as software within that event model.
 
 The occupancy scenario inserts unique prefixes through the Statim state-update path, with exponentially distributed inter-arrival times after an optional initial burst.
 These synthetic updates remain valid until controller completion; zero in their internal deadline field denotes this unbounded lease.
 Every accepted update completes after the configured deterministic delay.
-Its observation horizon ends at the last arrival plus that delay.
+A test callback receives and checks the flow-table write. Section 7.5 measures temporary-FIB occupancy. The test does not populate a switch with 10,000 flow-table entries.
+
+The occupancy observation ends one residence time after the last arrival.
 Time-weighted occupancy includes startup and final drain; the zero-burst steady-state reference is the arrival rate multiplied by mean residence time.
 The reported occupancy counts active temporary forwarding entries, and persistent generation records form a separate resource category.
 
@@ -126,7 +129,7 @@ Paths below are relative to `src/ndnSIM/statim/`.
 | `tests/` | State, packet, lookup, control-event, and occupancy checks |
 | `benchmarks/` | Optional host software timing |
 
-The KITE-NFD comparison uses the fixed public implementation listed in [BASELINE](../BASELINE.md).
+The NFD-KITE comparison uses the fixed public implementation listed in [BASELINE](../BASELINE.md).
 That revision has a trace table and `TraceForwardingStrategy`; the adapters under Statim's `apps/` provide the corresponding application behavior for the Statim stack.
 Integration changes connect the model through ndnSIM packet, transport, stack, and routing-helper interfaces.
 KITE application changes expose experiment controls and request measurements, and the NFD change records remembered-Interest forwarding.

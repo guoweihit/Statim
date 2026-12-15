@@ -3,7 +3,6 @@
 """Run the configured Statim experiments after the normal ns-3 waf build."""
 import argparse
 import concurrent.futures
-import hashlib
 import json
 import math
 import os
@@ -18,6 +17,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 from matrix import DEFAULT_CONFIG, FAULT_CASES, PACKET_GROUPS, STATE_CASES, counts, expand, load_config
+from runtime_identity import runtime_provenance, sha
 
 ROOT = Path(__file__).resolve().parents[1]
 TOPOLOGY = Path("src/ndnSIM/statim/scenarios/common/grid-topology.txt")
@@ -25,14 +25,6 @@ TOPOLOGY = Path("src/ndnSIM/statim/scenarios/common/grid-topology.txt")
 
 def utc():
     return datetime.now(timezone.utc).isoformat()
-
-
-def sha(path):
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1048576), b""):
-            digest.update(block)
-    return digest.hexdigest()
 
 
 def write_json(path, value):
@@ -136,17 +128,24 @@ def run(args):
     shutil.copyfile(ROOT / TOPOLOGY, topology)
     for family in counts(jobs):
         (output / "data/raw" / family).mkdir(parents=True, exist_ok=True)
-    identities = {target: {"path": str(path), "sha256": sha(path)} for target, path in binaries.items()}
+    provenance = runtime_provenance(ROOT, binaries, env)
+    identity_file = output / "runtime-provenance.json"
+    write_json(identity_file, provenance)
+    runtime_digest = sha(identity_file)
+    identities = {target: {"path": str(path), "sha256": provenance["targets"][target]["binary_sha256"]}
+                  for target, path in binaries.items()}
     started = utc()
     manifest = {"schema": "statim-experiment-plan-v2", "profile": args.profile,
-                "config": config, "counts": counts(jobs), "jobs": jobs,
+                "config": config, "microbenchmark_requested": getattr(args, "microbenchmark", None),
+                "counts": counts(jobs), "jobs": jobs, "runtime_sha256": runtime_digest,
                 "experiment_counts": {name: sum(name in job["experiments"] for job in jobs)
                                       for name in sorted({name for job in jobs for name in job["experiments"]})},
                 "process_count": len(jobs), "fault_cases": FAULT_CASES,
                 "boundary": {"state_table_cases": STATE_CASES, "packet_groups": PACKET_GROUPS}}
     write_json(output / "run-manifest.json", manifest)
     write_json(output / "run-start.json", {"started_utc": started, "platform": platform.platform(),
-               "binaries": identities, "microbenchmark_cpu": cpu if has_timing else None, "cpu_affinity_allowed": allowed,
+               "binaries": identities, "runtime_sha256": runtime_digest,
+               "microbenchmark_cpu": cpu if has_timing else None, "cpu_affinity_allowed": allowed,
                "simulation_concurrency": args.jobs, "library_path": env["LD_LIBRARY_PATH"]})
 
     def execute(job):
@@ -158,6 +157,7 @@ def run(args):
             command = [taskset, "-c", str(cpu)] + command
         record = {"job_id": job["id"], "family": job["family"], "target": job["target"],
                   "command": command, "binary_sha256": identities[job["target"]]["sha256"],
+                  "runtime_sha256": runtime_digest,
                   "started_utc": utc(), "stdout": stdout.relative_to(output).as_posix(),
                   "stderr": stderr.relative_to(output).as_posix()}
         with stdout.open("wb") as out, stderr.open("wb") as err:

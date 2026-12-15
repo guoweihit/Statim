@@ -41,6 +41,18 @@ def add_process(root, job, text):
 
 
 class GeneralAnalysisTests(unittest.TestCase):
+    def test_exact_handover_time_matches_the_displayed_log(self):
+        text = text_log(value="100.001")
+        self.assertNotIn("handover_delay_ns", simulation(text)[0])
+        for raw in ("100000510", "100001011"):
+            metrics, _, issues = simulation(text.replace("100.001ms", "100.001ms delay_ns=" + raw))
+            self.assertEqual(metrics["handover_delay_ns"], int(raw))
+            self.assertEqual(metrics["handover_delay_ms"], 100.001)
+            self.assertFalse(issues)
+        for raw in ("-20", "0.5", "nan", "100000490"):
+            with self.subTest(raw=raw), self.assertRaisesRegex(ValueError, "delay_ns"):
+                simulation(text.replace("100.001ms", "100.001ms delay_ns=" + raw))
+
     def test_matrix_manifest_custom_delays_seeds_and_independent_lifetimes(self):
         config = load_config()
         config["defaults"].update(systems=["statim"], seed_first=12, seed_last=14,
@@ -194,6 +206,66 @@ class GeneralAnalysisTests(unittest.TestCase):
                 _, observations, issues = occupancy(text, payload, path)
                 self.assertEqual(issues, [])
                 self.assertEqual(observations[-1]["samples"], count)
+
+    def test_capacity_model_requires_per_prefix_lease_and_exact_initial_burst(self):
+        # All three cases satisfy the aggregate count, area, mean and simulator peak.
+        for burst, completions, problem in [
+            (2, [.4, .6, 2.5], "every residence"),
+            (1, [.5, .5, 2.5], "at time zero"),
+            (2, [.5, .5, 2.5], None),
+        ]:
+            with self.subTest(burst=burst, completions=completions), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                p = dict(seed=1, initial_burst=burst, arrival_count=3, arrival_rate_per_s=2, controller_delay_s=.5)
+                job = dict(id="case", name="case", target="temporary-fib-occupancy", family="occupancy",
+                           parameters=p, analysis_views=["capacity_curves"])
+                (root / "run-manifest.json").write_text(json.dumps(dict(jobs=[job])))
+                add_process(root, job, "")
+                raw = root / "data/raw/occupancy"
+                params = dict(seed=1, burst_count=burst, arrival_count=3, lambda_per_s=2, tc_s=.5)
+                m = dict(horizon_s=2.5, occupancy_area_s=1.5, high_water=2, mean_residence_s=.5,
+                         time_weighted_mean=.6)
+                (raw / "case.summary.json").write_text(json.dumps(dict(parameters=params, metrics=m, implementation_checks={})))
+                with (raw / "case.summary.csv").open("w", newline="") as out:
+                    row = dict(params, **m)
+                    writer = csv.DictWriter(out, fieldnames=row)
+                    writer.writeheader()
+                    writer.writerow(row)
+                with (raw / "case.residence.csv").open("w", newline="") as out:
+                    writer = csv.writer(out)
+                    writer.writerow(["seed", "prefix_id", "arrival_s", "completion_s", "residence_s"])
+                    for i, (arrived, completed) in enumerate(zip([0, 0, 2], completions)):
+                        writer.writerow([1, i, arrived, completed, completed - arrived])
+                data = load_run(root)
+                report = save_analysis(data, root / "tables", root / "report.json")
+                if problem:
+                    self.assertEqual(report["status"], "data_errors")
+                    self.assertIn(problem, data["issues"][0]["detail"])
+                    self.assertFalse((root / "tables/selected-capacities.csv").exists())
+                else:
+                    self.assertEqual(report["status"], "completed")
+                    self.assertTrue((root / "tables/selected-capacities.csv").is_file())
+
+    def test_tied_arrival_and_release_report_both_peaks(self):
+        from capacity import summarize
+        from observations import verify_residence
+        from dataset import write_csv
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            trace = root / "residence.csv"
+            trace.write_text("seed,prefix_id,arrival_s,completion_s,residence_s\n1,0,0,1,1\n1,1,1,2,1\n")
+            raw = verify_residence(trace, dict(tc_s=1, seed="1", arrival_count=2, high_water=2,
+                                               occupancy_area_s=2, horizon_s=2, time_weighted_mean=1))
+            self.assertEqual((raw["simulator_peak"], raw["half_open_peak"], raw["initial_window_peak"]), (2, 1, 1))
+            summarize([dict(job_id="case", parameters=dict(seed=1, arrival_count=2, arrival_rate_per_s=.001,
+                                                          initial_burst=1, controller_delay_s=1),
+                            metrics=dict(high_water=2, initial_window_peak=1, time_weighted_mean=1),
+                            analysis_views=["capacity_curves"])], [dict(raw, job_id="case")], root, write_csv, .01)
+            with (root / "selected-capacities.csv").open() as stream:
+                selected, = csv.DictReader(stream)
+            self.assertEqual([int(selected[k]) for k in ("capacity","above_capacity","simulator_above_capacity",
+                                                         "different_peak_runs")], [1,0,1,1])
 
     def test_nondefault_timing_repetitions_use_invocation_means(self):
         records = []

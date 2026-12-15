@@ -24,7 +24,7 @@ namespace statim
 /**
  * Name-based pending state for the recorded simulation model.
  *
- * Ingress expiry is checked when an Interest aggregates. Data satisfaction
+ * Ingress expiry is checked on aggregation and exact trace matching. Ordinary Data satisfaction
  * consumes every matching stored ingress, even if its lifetime has elapsed.
  * This simulation container performs cleanup during Interest aggregation and
  * Data satisfaction.
@@ -60,6 +60,12 @@ public:
   /** Consume all ancestor-name entries, including the root, without TTL pruning. */
   std::set<Port> takeDataMatchPorts(const ::ndn::Name& dataName);
 
+  /** Consume the exact Trace Interest and return only ingress records still live
+   * at this instant. The first surviving TI supplies both the route port and lease.
+   */
+  std::set<Port> takeLiveTraceMatchPorts(const ::ndn::Name& name, Lifetime* lease = nullptr,
+                                         Port* routePort = nullptr);
+
   /**
    * List remembered Interests in Name order without consuming or pruning them.
    * Each Name has one remembered Interest, with ordering determined by Name.
@@ -84,7 +90,6 @@ private:
     std::vector<IngressRecord> ingress;
   };
 
-  /** Isolated model policy: called on accepted aggregation only. */
   static void pruneExpiredIngress(Entry& entry, TimePoint now);
 
   ClockFunction m_clock;

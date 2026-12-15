@@ -606,7 +606,10 @@ void testKiteRouteLeaseFromInterest()
   traceName.appendSequenceNumber(1);
   ::ndn::Interest trace(traceName, ::ndn::time::milliseconds(100));
   trace.setNonce(51);
-  engine.onReceiveRawPacket(1, encodeEnginePacket(trace));
+  engine.onReceiveRawPacket(3, encodeEnginePacket(trace));
+  ::ndn::Interest other(traceName, ::ndn::time::milliseconds(200));
+  other.setNonce(52);
+  engine.onReceiveRawPacket(1, encodeEnginePacket(other));
   ns3::Simulator::Stop(ns3::MilliSeconds(5));
   ns3::Simulator::Run();
 
@@ -626,15 +629,16 @@ void testKiteRouteLeaseFromInterest()
   ns3::Simulator::Run();
   const ::ndn::Name prefix("/rv/alice");
   PacketHeader query(::ndn::Name("/rv/alice/item"));
-  require(engine.getStatefulModule().getTemporaryFib().findExact(prefix) != nullptr,
-          "plain TD obtains its temporary route lifetime from the saved TI");
-  require(engine.getSwitch().diagnoseFibLookup(query).outputPort == 1,
-          "flow-table route becomes visible before the common deadline");
+  const auto* route = engine.getStatefulModule().getTemporaryFib().findExact(prefix);
+  require(route && route->getNextHops().size() == 1 && route->getNextHops().count(3) == 1,
+          "plain TD learns the port of the first surviving TI from aggregated ingresses");
+  require(engine.getSwitch().diagnoseFibLookup(query).outputPort == 3,
+          "the authoritative installation uses the same chosen ingress");
   ns3::Simulator::Stop(ns3::MilliSeconds(78));
   ns3::Simulator::Run();
   require(ns3::Simulator::Now() == ns3::MilliSeconds(104), "probe precedes the 105 ms route deadline");
   require(engine.getStatefulModule().getTemporaryFib().findExact(prefix) != nullptr &&
-              engine.getSwitch().diagnoseFibLookup(query).outputPort == 1,
+              engine.getSwitch().diagnoseFibLookup(query).outputPort == 3,
           "both route copies remain valid just before the shared deadline");
   ns3::Simulator::Stop(ns3::MilliSeconds(1));
   ns3::Simulator::Run();

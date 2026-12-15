@@ -302,12 +302,13 @@ KitePullMobile::OnInterest(shared_ptr<const Interest> interest)
 
   if (m_waitingForFirstInterest) {
     Time anchor = m_useExternalAnchor ? m_hoAnchor : m_lastTraceSendTime;
-    double delayMs = (Simulator::Now() - anchor).GetDouble() / 1e6;
+    const auto delayNs = (Simulator::Now() - anchor).GetNanoSeconds();
+    const double delayMs = delayNs / 1e6;
     m_handoverDelays.push_back(delayMs);
     std::cerr << "[HO_DELAY] t=" << std::fixed << std::setprecision(6)
               << Simulator::Now().GetSeconds()
               << " TI_sent=" << anchor.GetSeconds()
-              << " delay=" << std::setprecision(3) << delayMs << "ms"
+              << " delay=" << std::setprecision(3) << delayMs << "ms delay_ns=" << delayNs
               << std::endl;
     m_waitingForFirstInterest = false;
   }

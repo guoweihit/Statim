@@ -9,6 +9,7 @@
 
 #include <iomanip>
 #include <stdexcept>
+#include <type_traits>
 
 NS_LOG_COMPONENT_DEFINE("statim.Engine");
 
@@ -62,6 +63,35 @@ ForwardingEngine::ForwardingEngine()
 void ForwardingEngine::setControllerDelay(Time delay)
 {
   m_centralController.setControllerDelay(delay);
+}
+
+void ForwardingEngine::setModuleService(uint32_t visitsPerSecond, uint32_t slots)
+{
+  if (visitsPerSecond)
+    m_moduleQueue.reset(new ModuleServiceQueue(visitsPerSecond, slots));
+  else
+    m_moduleQueue.reset();
+}
+
+template<typename T>
+void ForwardingEngine::submitToModule(uint16_t inPort, std::shared_ptr<T> payload, PacketHeader header,
+                                      void (ForwardingEngine::*process)(uint16_t, std::shared_ptr<T>, PacketHeader))
+{
+  if (!m_moduleQueue)
+  {
+    (this->*process)(inPort, payload, header);
+    return;
+  }
+  const auto now = Simulator::Now().GetNanoSeconds();
+  const auto delay = m_moduleQueue->admit(now);
+  if (m_experimentTelemetryEnabled && std::is_same<T, ::ndn::Interest>::value &&
+      statim::judgeNameIsTrace(payload->getName()))
+  {
+    std::cerr << "[MODULE_TRACE_QUEUE] t_ns=" << now << " nodeId=" << m_nodeId
+              << " name=" << payload->getName() << " admitted=" << (delay >= 0) << std::endl;
+  }
+  if (delay >= 0)
+    Simulator::Schedule(NanoSeconds(delay), process, this, inPort, payload, header);
 }
 
 void ForwardingEngine::validateRouteLifetime(Time lifetime) const
@@ -118,12 +148,12 @@ void ForwardingEngine::onReceiveRawPacket(uint16_t inPort, Ptr<const Packet> p)
       if (block.type() == ::ndn::tlv::Interest)
       {
         auto interest = std::make_shared<::ndn::Interest>(block);
-        processStatefulInterest(inPort, interest, statimHeader);
+        submitToModule(inPort, interest, statimHeader, &ForwardingEngine::processStatefulInterest);
       }
       else if (block.type() == ::ndn::tlv::Data)
       {
         auto data = std::make_shared<::ndn::Data>(block);
-        processStatefulData(inPort, data, statimHeader);
+        submitToModule(inPort, data, statimHeader, &ForwardingEngine::processStatefulData);
       }
       else
       {
@@ -267,7 +297,11 @@ void ForwardingEngine::processInterestAfterDelay(uint16_t inPort,
   for (uint16_t port : pass2.outputPorts)
   {
     if (port == inPort)
+    {
+      if (m_sameFaceObserver)
+        m_sameFaceObserver(*interest, inPort);
       continue;
+    }
 
     if (m_experimentTelemetryEnabled && usedTemporaryFib && m_tempSteerPending &&
         m_tempSteerPrefix.isPrefixOf(interest->getName()))
@@ -306,34 +340,19 @@ void ForwardingEngine::processStatefulData(uint16_t inPort, std::shared_ptr<::nd
   data->setTag(std::make_shared<::ndn::lp::HopCountTag>(hopCount));
   header.setSwitchId(hopCount);
 
-  Simulator::Schedule(m_statefulDelay, &ForwardingEngine::processDataAfterDelay, this, inPort, data,
-                      header);
+  Simulator::Schedule(m_statefulDelay, &ForwardingEngine::processDataAfterDelay, this, data, header);
 }
 
-void ForwardingEngine::processDataAfterDelay(uint16_t inPort, std::shared_ptr<::ndn::Data> data,
+void ForwardingEngine::processDataAfterDelay(std::shared_ptr<::ndn::Data> data,
                                              PacketHeader header)
 {
   ::ndn::Name name = data->getName();
 
   const bool isTrace = isTraceDataPacket(*data);
   ::ndn::time::microseconds routeLifetime = ::ndn::time::microseconds::zero();
-  if (isTrace)
-  {
-    // The saved TI supplies KITE's route lease. Read it before Data consumes
-    // the PIT record; plain TD content does not encode this duration.
-    for (const auto& pending : m_pit.findByPrefix(name))
-    {
-      if (pending->getName() == name)
-      {
-        routeLifetime = ::ndn::time::duration_cast<::ndn::time::microseconds>(
-            pending->getInterestLifetime());
-        break;
-      }
-    }
-  }
-
-  const std::set<uint16_t> returnPorts = m_pit.takeDataMatchPorts(name);
-
+  uint16_t routePort = 0;
+  const auto returnPorts = isTrace ? m_pit.takeLiveTraceMatchPorts(name, &routeLifetime, &routePort)
+                                   : m_pit.takeDataMatchPorts(name);
   if (returnPorts.empty())
   {
     NS_LOG_DEBUG("  PIT miss, drop unsolicited Data");
@@ -347,7 +366,7 @@ void ForwardingEngine::processDataAfterDelay(uint16_t inPort, std::shared_ptr<::
       ++m_counters.malformedPackets;
       return;
     }
-    handleTraceData(inPort, *data, returnPorts, routeLifetime);
+    handleTraceData(*data, routePort, routeLifetime);
   }
 
   if (!isTrace)
@@ -373,8 +392,7 @@ void ForwardingEngine::processDataAfterDelay(uint16_t inPort, std::shared_ptr<::
   }
 }
 
-void ForwardingEngine::handleTraceData(uint16_t inPort, const ::ndn::Data& data,
-                                       const std::set<uint16_t>& returnPorts,
+void ForwardingEngine::handleTraceData(const ::ndn::Data& data, uint16_t routePort,
                                        ::ndn::time::microseconds lifetime)
 {
   validateRouteLifetime(MicroSeconds(lifetime.count()));
@@ -392,20 +410,15 @@ void ForwardingEngine::handleTraceData(uint16_t inPort, const ::ndn::Data& data,
               << " prefix=" << prefix << std::endl;
   }
 
-  for (uint16_t port : returnPorts)
+  const bool updated = m_statefulModule.applyTraceUpdate(prefix, routePort, seq, lifetime);
+  if (m_experimentTelemetryEnabled && updated)
   {
-    bool updated = m_statefulModule.applyTraceUpdate(prefix, port, seq, lifetime);
-    if (m_experimentTelemetryEnabled && updated)
-    {
-      m_tempSteerPending = true;
-      m_tempSteerSeq = seq;
-      m_tempSteerPrefix = prefix;
-    }
-    if (updated && m_enableInterestReforwarding)
-    {
-      pullPendingInterests(prefix, port);
-    }
+    m_tempSteerPending = true;
+    m_tempSteerSeq = seq;
+    m_tempSteerPrefix = prefix;
   }
+  if (updated && m_enableInterestReforwarding)
+    pullPendingInterests(prefix, routePort);
 }
 
 void ForwardingEngine::pullPendingInterests(const ::ndn::Name& prefix, uint16_t newPort)

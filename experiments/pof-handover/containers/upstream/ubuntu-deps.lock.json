@@ -1,0 +1,546 @@
+{
+  "schema": 1,
+  "base": "docker.io/library/ubuntu:18.04@sha256:152dc042452c496007f07ca9127571cb9c29697f42acbfad72324b2bb2e43c98",
+  "platform": "linux/amd64",
+  "amd64_manifest_sha256": "dca176c9663a7ba4c1f0e710986f5a25e672842963d95b960191e2d9f7185ebe",
+  "index_verification": "Ubuntu archive keyring inside pinned base; gpgv InRelease, SHA256 of main/binary-amd64/Packages, then SHA256 of each selected pool file",
+  "signed_indices": {
+    "bionic-backports": {
+      "packages_sha256": "92fb1e19bca40b6e2e911b784ddfd1397d8eefab954f0e4f917a59fb7c86fadd",
+      "inrelease_sha256": "0349cf5d13f660bac7c2e926191e2b63062f45b78329e3d5d1fa00a0d1e553e6",
+      "validsig_fingerprints": [
+        "790BC7277767219C42C86F933B4FE6ACC0B21F32"
+      ],
+      "release_date": "Wed, 04 Nov 2026 18:46:56 UTC"
+    },
+    "bionic-updates": {
+      "packages_sha256": "08187bfc37eb44743d68d231b8592d9255b173151cf9a4a203bf6a5dc5eff40d",
+      "inrelease_sha256": "ba12ff83555ceea774532d21c43c8380f0cd73a57f5598f846e3342a4ea29183",
+      "validsig_fingerprints": [
+        "790BC7277767219C42C86F933B4FE6ACC0B21F32"
+      ],
+      "release_date": "Wed, 04 Nov 2026 18:44:27 UTC"
+    },
+    "bionic": {
+      "packages_sha256": "a850f14fb74e5469f3514b4a2825a0c74f6502d60da5ca911bea5a7745016d43",
+      "inrelease_sha256": "690bd875ab5799394af7406f32f2e698c48e772ac367d520f74ec1095662da4d",
+      "validsig_fingerprints": [
+        "790BC7277767219C42C86F933B4FE6ACC0B21F32"
+      ],
+      "release_date": "Thu, 26 Apr 2018 23:37:48 UTC"
+    },
+    "bionic-security": {
+      "packages_sha256": "0ee8ff86c386588f22dbc0b0e5f9c7176499c02870881b163956b6a47877a6ca",
+      "inrelease_sha256": "5595dab507bd2f4468da6fc904a97fdbffad44243786e0598b7385b7f50bada0",
+      "validsig_fingerprints": [
+        "790BC7277767219C42C86F933B4FE6ACC0B21F32"
+      ],
+      "release_date": "Wed, 04 Nov 2026 18:42:07 UTC"
+    }
+  },
+  "debs": [
+    {
+      "path": "pool/main/b/binutils/binutils-common_2.30-21ubuntu1~18.04.9_amd64.deb",
+      "size": 196808,
+      "sha256": "52a7fac6b89db7049106040d56fef6f8d405050d56151b6d576e491cd32c0501",
+      "version": "2.30-21ubuntu1~18.04.9",
+      "package": "binutils-common",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/b/binutils/binutils-x86-64-linux-gnu_2.30-21ubuntu1~18.04.9_amd64.deb",
+      "size": 1839460,
+      "sha256": "513f472188f42de5a8bcd5373cdf18cb8651bab629a941bbd32f34f14e277223",
+      "version": "2.30-21ubuntu1~18.04.9",
+      "package": "binutils-x86-64-linux-gnu",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/b/binutils/binutils_2.30-21ubuntu1~18.04.9_amd64.deb",
+      "size": 3392,
+      "sha256": "87a2aa5f0d3b7c31e0fb16055d6a5ed6e5a668c75c4dd02c32a08e4fc4980f8d",
+      "version": "2.30-21ubuntu1~18.04.9",
+      "package": "binutils",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/b/binutils/libbinutils_2.30-21ubuntu1~18.04.9_amd64.deb",
+      "size": 489104,
+      "sha256": "3b236bcd2b068263e031cf344911926817663a50eef54c61fdc981111420ed4f",
+      "version": "2.30-21ubuntu1~18.04.9",
+      "package": "libbinutils",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/e/expat/libexpat1_2.2.5-3ubuntu0.9_amd64.deb",
+      "size": 82796,
+      "sha256": "1d011da2ad0deb03ff8d2b61a76cb86956a8763d6cb947c7e1b1a0b3d0abaabe",
+      "version": "2.2.5-3ubuntu0.9",
+      "package": "libexpat1",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/g/gcc-7/cpp-7_7.5.0-3ubuntu1~18.04_amd64.deb",
+      "size": 8591092,
+      "sha256": "54ef20b753876e38ac478f05170ef1c4fc856db12b1dfaa0ffb14e220e527d61",
+      "version": "7.5.0-3ubuntu1~18.04",
+      "package": "cpp-7",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/g/gcc-7/gcc-7-base_7.5.0-3ubuntu1~18.04_amd64.deb",
+      "size": 18268,
+      "sha256": "6c30e2237e5a7c7264d24b2130b160271232a7748325a4659af19f4d861e9a23",
+      "version": "7.5.0-3ubuntu1~18.04",
+      "package": "gcc-7-base",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/g/gcc-7/gcc-7_7.5.0-3ubuntu1~18.04_amd64.deb",
+      "size": 9381188,
+      "sha256": "e325ed51b24372d0d655e0887922778932b11f7948ec37dbd4ff357688081b40",
+      "version": "7.5.0-3ubuntu1~18.04",
+      "package": "gcc-7",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/g/gcc-7/libasan4_7.5.0-3ubuntu1~18.04_amd64.deb",
+      "size": 358376,
+      "sha256": "0e53c3a7c7be5206eca5611d5b1f6e6eb9f858811607337b4dedaa8260b97234",
+      "version": "7.5.0-3ubuntu1~18.04",
+      "package": "libasan4",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/g/gcc-7/libcilkrts5_7.5.0-3ubuntu1~18.04_amd64.deb",
+      "size": 42464,
+      "sha256": "1a744e3bbd1a3e18ad49cbb7c5b7670dae494a0748aecff4bc2fc11e7a4f44f6",
+      "version": "7.5.0-3ubuntu1~18.04",
+      "package": "libcilkrts5",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/g/gcc-7/libgcc-7-dev_7.5.0-3ubuntu1~18.04_amd64.deb",
+      "size": 2378308,
+      "sha256": "65b9b7817a6d103bd737fd35be5e9d462ccb9fa23076e0ae02e662404ee26694",
+      "version": "7.5.0-3ubuntu1~18.04",
+      "package": "libgcc-7-dev",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/g/gcc-7/libubsan0_7.5.0-3ubuntu1~18.04_amd64.deb",
+      "size": 126228,
+      "sha256": "6439b3adcb3ebe6239061a529888e6aca754db2db381705a43fa772daf7cb667",
+      "version": "7.5.0-3ubuntu1~18.04",
+      "package": "libubsan0",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/g/gcc-8/libatomic1_8.4.0-1ubuntu1~18.04_amd64.deb",
+      "size": 9192,
+      "sha256": "a8caba3d4029ea55fcf53ea0f481aade8ea11cc01083923b7ebc7537c30919a6",
+      "version": "8.4.0-1ubuntu1~18.04",
+      "package": "libatomic1",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/g/gcc-8/libcc1-0_8.4.0-1ubuntu1~18.04_amd64.deb",
+      "size": 39384,
+      "sha256": "9353e6bb2d566f744ca7c80a5b4799aa5b84be5cfa13cee26390bf5798be0da5",
+      "version": "8.4.0-1ubuntu1~18.04",
+      "package": "libcc1-0",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/g/gcc-8/libgomp1_8.4.0-1ubuntu1~18.04_amd64.deb",
+      "size": 76452,
+      "sha256": "2fb511a931d0510d22313fad065c951e04431d75d4e6160e1d80d29e88748c8a",
+      "version": "8.4.0-1ubuntu1~18.04",
+      "package": "libgomp1",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/g/gcc-8/libitm1_8.4.0-1ubuntu1~18.04_amd64.deb",
+      "size": 27904,
+      "sha256": "457bf0aeba42cf1365bfe04af9a0094e3f5fd9104a59ea68ce95b32308ed0c69",
+      "version": "8.4.0-1ubuntu1~18.04",
+      "package": "libitm1",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/g/gcc-8/liblsan0_8.4.0-1ubuntu1~18.04_amd64.deb",
+      "size": 132688,
+      "sha256": "deac07d452927b67d161d3d3c79ba17dedd90de5b6b6c5f6c0f7db021fb88b9b",
+      "version": "8.4.0-1ubuntu1~18.04",
+      "package": "liblsan0",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/g/gcc-8/libmpx2_8.4.0-1ubuntu1~18.04_amd64.deb",
+      "size": 11636,
+      "sha256": "721326efde580224c31de5406ccd313ce154fd5db131bdef9d44ff6f39c5390c",
+      "version": "8.4.0-1ubuntu1~18.04",
+      "package": "libmpx2",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/g/gcc-8/libquadmath0_8.4.0-1ubuntu1~18.04_amd64.deb",
+      "size": 133600,
+      "sha256": "38812adfb8b4376c32ee3457ab77bd6098f3404e1b39321c24b8714bcee1fcf2",
+      "version": "8.4.0-1ubuntu1~18.04",
+      "package": "libquadmath0",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/g/gcc-8/libtsan0_8.4.0-1ubuntu1~18.04_amd64.deb",
+      "size": 288108,
+      "sha256": "ebc9978fefbe327755649a965f904b0453b1b88d8e5ef732450194e4023c4ece",
+      "version": "8.4.0-1ubuntu1~18.04",
+      "package": "libtsan0",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/g/gcc-defaults/cpp_7.4.0-1ubuntu2.3_amd64.deb",
+      "size": 27656,
+      "sha256": "6587837e97571bf64e5b673d0f0923b52e3f4e601e15df3907f9a246dd3eaae4",
+      "version": "4:7.4.0-1ubuntu2.3",
+      "package": "cpp",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/g/gcc-defaults/gcc_7.4.0-1ubuntu2.3_amd64.deb",
+      "size": 5184,
+      "sha256": "7ef491f26b4c15b45c0221f106f1d44a17e168b5ec951a378ec46c9211d67de9",
+      "version": "4:7.4.0-1ubuntu2.3",
+      "package": "gcc",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/g/glibc/libc-dev-bin_2.27-3ubuntu1.6_amd64.deb",
+      "size": 71852,
+      "sha256": "8017554e87d08d6a3d4c70e8eca5807a975d990ac950efdaa8e200e49737f85d",
+      "version": "2.27-3ubuntu1.6",
+      "package": "libc-dev-bin",
+      "suites": [
+        "bionic-updates"
+      ]
+    },
+    {
+      "path": "pool/main/g/glibc/libc6-dev_2.27-3ubuntu1.6_amd64.deb",
+      "size": 2586788,
+      "sha256": "96ae7d2cf38f0547ca3cccb3344c8802fdf5bcd71c4b6d9aed09558ac8cc87db",
+      "version": "2.27-3ubuntu1.6",
+      "package": "libc6-dev",
+      "suites": [
+        "bionic-updates"
+      ]
+    },
+    {
+      "path": "pool/main/i/isl/libisl19_0.19-1_amd64.deb",
+      "size": 551452,
+      "sha256": "07a0827aba14140b1833ca19ced3f939b2d075646094926d43678a0d19cc942f",
+      "version": "0.19-1",
+      "package": "libisl19",
+      "suites": [
+        "bionic"
+      ]
+    },
+    {
+      "path": "pool/main/l/linux/linux-libc-dev_4.15.0-213.224_amd64.deb",
+      "size": 983468,
+      "sha256": "06d9f16644d3a1b2ab7dd01730e833d516b6f575d975855f496eea6463fef2f6",
+      "version": "4.15.0-213.224",
+      "package": "linux-libc-dev",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/m/make-dfsg/make_4.1-9.1ubuntu1_amd64.deb",
+      "size": 153924,
+      "sha256": "6a7f7b7ad1f6ff6332099ed9ceaa4889a6ce56a7a48817ddccc0952126059d07",
+      "version": "4.1-9.1ubuntu1",
+      "package": "make",
+      "suites": [
+        "bionic"
+      ]
+    },
+    {
+      "path": "pool/main/m/mime-support/mime-support_3.60ubuntu1_all.deb",
+      "size": 30126,
+      "sha256": "98e05aa03538c5f182ed14cbb59cfe64b30592d77e602abd2442a9f1c72532b3",
+      "version": "3.60ubuntu1",
+      "package": "mime-support",
+      "suites": [
+        "bionic"
+      ]
+    },
+    {
+      "path": "pool/main/m/mpclib3/libmpc3_1.1.0-1_amd64.deb",
+      "size": 40784,
+      "sha256": "3c3c45aa50ce1ff753107766c6fea35a82c52ad11afcab0abfd0cd0c76730f87",
+      "version": "1.1.0-1",
+      "package": "libmpc3",
+      "suites": [
+        "bionic"
+      ]
+    },
+    {
+      "path": "pool/main/m/mpdecimal/libmpdec2_2.4.2-1ubuntu1_amd64.deb",
+      "size": 84060,
+      "sha256": "2962dbb81413ad47fee589bb6663589e38b84d80b4d55d8019f0b305025c5eb6",
+      "version": "2.4.2-1ubuntu1",
+      "package": "libmpdec2",
+      "suites": [
+        "bionic"
+      ]
+    },
+    {
+      "path": "pool/main/m/mpfr4/libmpfr6_4.0.1-1_amd64.deb",
+      "size": 242588,
+      "sha256": "701990426b88d7af39237d6128078d8a4788c72d42e1b9a1b058a871e16ab7fb",
+      "version": "4.0.1-1",
+      "package": "libmpfr6",
+      "suites": [
+        "bionic"
+      ]
+    },
+    {
+      "path": "pool/main/o/openssl/libssl1.1_1.1.1-1ubuntu2.1~18.04.23_amd64.deb",
+      "size": 1302640,
+      "sha256": "986727f5a99088bef98971edfcd9567f5693b5e941aa241894fce1020c7015a0",
+      "version": "1.1.1-1ubuntu2.1~18.04.23",
+      "package": "libssl1.1",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/p/python-defaults/python-minimal_2.7.15~rc1-1_amd64.deb",
+      "size": 28068,
+      "sha256": "960ba1bf3601f763f2d9b26773ce91840facb16f141197ef462a98a5e86bbd07",
+      "version": "2.7.15~rc1-1",
+      "package": "python-minimal",
+      "suites": [
+        "bionic"
+      ]
+    },
+    {
+      "path": "pool/main/p/python2.7/libpython2.7-minimal_2.7.17-1~18.04ubuntu1.11_amd64.deb",
+      "size": 335464,
+      "sha256": "8d036897ece48dd52501afe164c37e22fb330867cce73d4c2d4ad4b7c66522c9",
+      "version": "2.7.17-1~18.04ubuntu1.11",
+      "package": "libpython2.7-minimal",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/p/python2.7/libpython2.7-stdlib_2.7.17-1~18.04ubuntu1.11_amd64.deb",
+      "size": 1919244,
+      "sha256": "e5771e15134b3795ff06fb1af58d971dbef1012e18a810faa3e74d4484acf32b",
+      "version": "2.7.17-1~18.04ubuntu1.11",
+      "package": "libpython2.7-stdlib",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/p/python2.7/python2.7-minimal_2.7.17-1~18.04ubuntu1.11_amd64.deb",
+      "size": 1293816,
+      "sha256": "42e5fe99c7c0e85c1c83e3afad67c3673a0b97507a1428f0e9fd0cfb286981da",
+      "version": "2.7.17-1~18.04ubuntu1.11",
+      "package": "python2.7-minimal",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/p/python2.7/python2.7_2.7.17-1~18.04ubuntu1.11_amd64.deb",
+      "size": 247780,
+      "sha256": "ada9b8a5b7492533afda91fd39f2b29972fa18b4d8890da92ff664fa45b95e60",
+      "version": "2.7.17-1~18.04ubuntu1.11",
+      "package": "python2.7",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/p/python3-defaults/libpython3-stdlib_3.6.7-1~18.04_amd64.deb",
+      "size": 7240,
+      "sha256": "34f8ea2689b6744a603758154d5c2c25deb25e4d7282ed972738bfe0684b4f26",
+      "version": "3.6.7-1~18.04",
+      "package": "libpython3-stdlib",
+      "suites": [
+        "bionic-updates"
+      ]
+    },
+    {
+      "path": "pool/main/p/python3-defaults/python3-minimal_3.6.7-1~18.04_amd64.deb",
+      "size": 23728,
+      "sha256": "5a535025423b658181d50e8af9f376aae6fd85efaa6931ae148554788912774d",
+      "version": "3.6.7-1~18.04",
+      "package": "python3-minimal",
+      "suites": [
+        "bionic-updates"
+      ]
+    },
+    {
+      "path": "pool/main/p/python3-defaults/python3_3.6.7-1~18.04_amd64.deb",
+      "size": 47248,
+      "sha256": "6823addff8bc3d89115512ba786e929ff6c072c4eaedcfc89d6ba6a450ac4902",
+      "version": "3.6.7-1~18.04",
+      "package": "python3",
+      "suites": [
+        "bionic-updates"
+      ]
+    },
+    {
+      "path": "pool/main/p/python3.6/libpython3.6-minimal_3.6.9-1~18.04ubuntu1.12_amd64.deb",
+      "size": 533052,
+      "sha256": "b6cf05fd4bbf9f3534284a8617e8fb561f1d810bb28e31c2b99e6b05c09dd223",
+      "version": "3.6.9-1~18.04ubuntu1.12",
+      "package": "libpython3.6-minimal",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/p/python3.6/libpython3.6-stdlib_3.6.9-1~18.04ubuntu1.12_amd64.deb",
+      "size": 1712736,
+      "sha256": "93b8849a7c3099090c79042bcd4d61925c3a05826d91b4ba884fcd0d8157c291",
+      "version": "3.6.9-1~18.04ubuntu1.12",
+      "package": "libpython3.6-stdlib",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/p/python3.6/python3.6-minimal_3.6.9-1~18.04ubuntu1.12_amd64.deb",
+      "size": 1609256,
+      "sha256": "c3667fc0122006d01167533c100461a8325646beecd007b33ccb4949a460302f",
+      "version": "3.6.9-1~18.04ubuntu1.12",
+      "package": "python3.6-minimal",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/p/python3.6/python3.6_3.6.9-1~18.04ubuntu1.12_amd64.deb",
+      "size": 202776,
+      "sha256": "e09795811e40bf1c93f82c985917af5cd0837892f8e5cfa073c5414ef1cc2ca0",
+      "version": "3.6.9-1~18.04ubuntu1.12",
+      "package": "python3.6",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    },
+    {
+      "path": "pool/main/r/readline/libreadline7_7.0-3_amd64.deb",
+      "size": 123760,
+      "sha256": "8706403267e95615f1b70db31ff16709361982728b308466346e01c20a743dd5",
+      "version": "7.0-3",
+      "package": "libreadline7",
+      "suites": [
+        "bionic"
+      ]
+    },
+    {
+      "path": "pool/main/r/readline/readline-common_7.0-3_all.deb",
+      "size": 52856,
+      "sha256": "84cb3642c82114496d2fc17011db13655bd661cf4641098c03c168ddde367908",
+      "version": "7.0-3",
+      "package": "readline-common",
+      "suites": [
+        "bionic"
+      ]
+    },
+    {
+      "path": "pool/main/s/sqlite3/libsqlite3-0_3.22.0-1ubuntu0.7_amd64.deb",
+      "size": 498788,
+      "sha256": "d3c33e4dfd6f77f632a0e09c2a1c21517c5a555e9c31749e56c8c0e7c1e6c534",
+      "version": "3.22.0-1ubuntu0.7",
+      "package": "libsqlite3-0",
+      "suites": [
+        "bionic-updates",
+        "bionic-security"
+      ]
+    }
+  ]
+}

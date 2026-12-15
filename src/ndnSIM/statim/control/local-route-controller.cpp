@@ -21,7 +21,7 @@ LocalRouteController::LocalRouteController()
 
 size_t LocalRouteController::fibSize() const
 {
-  return m_seqMap.size();
+  return m_routes.size();
 }
 
 void LocalRouteController::setEntryLifetime(Time lifetime)
@@ -33,13 +33,7 @@ void LocalRouteController::setEntryLifetime(Time lifetime)
 
 bool LocalRouteController::getHighestSeenSeq(const ::ndn::Name& prefix, uint64_t& seq) const
 {
-  auto it = m_highestSeenSeq.find(prefix);
-  if (it == m_highestSeenSeq.end())
-  {
-    return false;
-  }
-  seq = it->second;
-  return true;
+  return m_routes.highestSeen(prefix, seq);
 }
 
 bool LocalRouteController::applyTraceUpdate(const ::ndn::Name& prefix,
@@ -56,38 +50,15 @@ bool LocalRouteController::applyTraceUpdate(const ::ndn::Name& prefix,
   const Time lifetime = suppliedLifetime > Seconds(0) ? suppliedLifetime : m_entryLifetime;
   const Time routeExpiry = lifetime > Seconds(0) ? Simulator::Now() + lifetime : Seconds(0);
 
-  // The optional generation guard retains the latest accepted sequence
-  // number after SyncAck and rejects delayed older Trace updates.
-  if (m_generationGuardEnabled)
-  {
-    auto highIt = m_highestSeenSeq.find(prefix);
-    if (highIt != m_highestSeenSeq.end() && seq <= highIt->second)
-    {
-      ++m_counters.staleTraceUpdatesRejected;
-      return false;
-    }
-    m_highestSeenSeq[prefix] = seq;
-  }
-
-  auto seqIt = m_seqMap.find(prefix);
-  if (seqIt != m_seqMap.end() && seq <= seqIt->second)
+  const TimePoint tableDeadline = lifetime > Seconds(0)
+      ? StateClock::now() + ::ndn::time::nanoseconds(lifetime.GetNanoSeconds())
+      : TimePoint::max();
+  if (!m_routes.learn(prefix, {seq, portNumber, routeExpiry.GetNanoSeconds()}, tableDeadline,
+                      m_generationGuardEnabled))
   {
     ++m_counters.staleTraceUpdatesRejected;
     return false;
   }
-
-  // A generation owns one next-hop decision. Replace the old decision before
-  // publishing the new generation; the storage table itself is policy-neutral.
-  if (seqIt != m_seqMap.end())
-  {
-    m_temporaryFib.erase(prefix);
-  }
-  m_seqMap[prefix] = seq;
-  m_routeExpiries[prefix] = routeExpiry;
-  const TimePoint tableDeadline = lifetime > Seconds(0)
-      ? StateClock::now() + ::ndn::time::nanoseconds(lifetime.GetNanoSeconds())
-      : TimePoint::max();
-  m_temporaryFib.insertUntil(prefix, portNumber, tableDeadline);
 
   ++m_counters.tempUpdates;
   auto ltIt = m_lifetimeTimers.find(prefix);
@@ -139,45 +110,22 @@ bool LocalRouteController::handleControlResponse(const ControlMessage& message)
   {
     return false;
   }
-  auto seqIt = m_seqMap.find(message.prefix);
-  if (seqIt == m_seqMap.end())
+  switch (m_routes.confirm(message.prefix, message.seq, message.routeExpiry.GetNanoSeconds(),
+                           Simulator::Now().GetNanoSeconds(), m_generationGuardEnabled))
   {
-    auto highIt = m_highestSeenSeq.find(message.prefix);
-    if (m_generationGuardEnabled && highIt != m_highestSeenSeq.end() &&
-        message.seq <= highIt->second)
-    {
-      ++m_counters.staleSyncAcksRejected;
-    }
-    else
-    {
-      ++m_counters.noPendingSyncAcksRejected;
-    }
+  case PendingRoutes::Confirmation::NoPending:
+    ++m_counters.noPendingSyncAcksRejected;
     return false;
-  }
-
-  if ((m_generationGuardEnabled && seqIt->second != message.seq) ||
-      (!m_generationGuardEnabled && message.seq != 0 && seqIt->second != message.seq))
-  {
+  case PendingRoutes::Confirmation::Stale:
     ++m_counters.staleSyncAcksRejected;
     return false;
-  }
-
-  const Time routeExpiry = m_routeExpiries.at(message.prefix);
-  if (routeExpiry > Seconds(0) && Simulator::Now() >= routeExpiry)
-  {
+  case PendingRoutes::Confirmation::Expired:
     ++m_counters.expiredSyncAcksRejected;
     return false;
+  case PendingRoutes::Confirmation::Accepted:
+    ++m_counters.syncCompletions;
+    break;
   }
-  if (message.routeExpiry != routeExpiry)
-  {
-    ++m_counters.staleSyncAcksRejected;
-    return false;
-  }
-
-  ++m_counters.syncCompletions;
-  m_temporaryFib.erase(message.prefix);
-  m_seqMap.erase(seqIt);
-  m_routeExpiries.erase(message.prefix);
 
   auto ltIt = m_lifetimeTimers.find(message.prefix);
   if (ltIt != m_lifetimeTimers.end())
@@ -202,12 +150,8 @@ bool LocalRouteController::handleControlResponse(const ControlMessage& message)
 
 void LocalRouteController::expireEntryBySeq(const ::ndn::Name& prefix, uint64_t seq)
 {
-  auto sIt = m_seqMap.find(prefix);
-  if (sIt != m_seqMap.end() && sIt->second == seq)
+  if (m_routes.withdraw(prefix, seq))
   {
-    m_temporaryFib.erase(prefix);
-    m_seqMap.erase(sIt);
-    m_routeExpiries.erase(prefix);
     auto pending = m_pendingControllerRequests.find(prefix);
     if (pending != m_pendingControllerRequests.end() && pending->second.seq == seq)
     {
@@ -228,8 +172,8 @@ void LocalRouteController::onControllerRetryTimeout(const ::ndn::Name& prefix, u
   {
     return; // superseded or already completed
   }
-  auto sIt = m_seqMap.find(prefix);
-  if (sIt == m_seqMap.end() || sIt->second != seq)
+  auto current = m_routes.find(prefix);
+  if (current == nullptr || current->generation != seq)
   {
     // Release the pending record superseded by a newer prefix update.
     m_pendingControllerRequests.erase(pIt);
@@ -263,9 +207,7 @@ void LocalRouteController::onControllerRetryTimeout(const ::ndn::Name& prefix, u
   ++m_counters.temporaryRouteWithdrawals;
   std::cerr << "[TEMPORARY_ROUTE_WITHDRAWAL] t=" << Simulator::Now().GetSeconds() << " prefix=" << prefix
             << " seq=" << seq << " retry_limit=" << m_controllerRetryLimit << std::endl;
-  m_temporaryFib.erase(prefix);
-  m_seqMap.erase(prefix);
-  m_routeExpiries.erase(prefix);
+  m_routes.withdraw(prefix, seq);
   auto ltIt = m_lifetimeTimers.find(prefix);
   if (ltIt != m_lifetimeTimers.end())
   {

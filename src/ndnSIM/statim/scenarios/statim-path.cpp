@@ -10,6 +10,7 @@
 #include "ns3/ndnSIM/statim/apps/statim-mobile.hpp"
 #include "ns3/ndnSIM/statim/helper/statim-helper.hpp"
 #include "ns3/ndnSIM/statim/scenarios/common/wired-handover.hpp"
+#include "common/path-backbone.hpp"
 
 #include "ns3/ndnSIM/model/ndn-global-router.hpp"
 #include "ns3/ndnSIM/model/ndn-l3-protocol.hpp"
@@ -386,7 +387,10 @@ int main(int argc, char* argv[])
   double hoJitter = 0.5;
   double windowLen = 4.0;
 
+  std::string backboneDelays, backboneRates;
   CommandLine cmd;
+  cmd.AddValue("backboneDelaysMs", "backbone delay in ms (one or per link)", backboneDelays);
+  cmd.AddValue("backboneRatesMbps", "backbone rate in Mbps (one or per link)", backboneRates);
   cmd.AddValue("run", "ns-3 random-stream run number (positive integer)", run);
   cmd.AddValue("tracePathHops", "router-to-router hops R0..RH (minimum 2)", tracePathHops);
   cmd.AddValue("consumerJoin",
@@ -459,10 +463,7 @@ int main(int argc, char* argv[])
   g_mobileNode = mobile.Get(0);
 
   PointToPointHelper p2p;
-  for (uint32_t i = 0; i < tracePathHops; ++i)
-  {
-    p2p.Install(chain.Get(i), chain.Get(i + 1));
-  }
+  pathstudy::InstallBackbone(chain, backboneDelays, backboneRates);
   p2p.Install(chain.Get(0), oldAccess.Get(0));
   p2p.Install(chain.Get(joinIndex), consumer.Get(0));
   p2p.Install(chain.Get(0), rv.Get(0));

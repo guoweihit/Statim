@@ -11,6 +11,7 @@
 #include "ns3/ndnSIM/statim/packet-header.hpp"
 #include "ns3/ndnSIM/statim/state/pending-interest-table.hpp"
 #include "ns3/ndnSIM/statim/stateful/content-store.hpp"
+#include "ns3/ndnSIM/statim/stateful/module-service-queue.hpp"
 #include "ns3/ndnSIM/statim/stateful/stateful-forwarder.hpp"
 
 #include <ndn-cxx/data.hpp>
@@ -82,6 +83,7 @@ public:
   const FlowTableController& getCentralController() const { return m_centralController; }
 
   void setStatefulDelay(Time delay) { m_statefulDelay = delay; }
+  void setModuleService(uint32_t visitsPerSecond, uint32_t slots);
   // Maximum pending Interests resent per pull invocation after a trace update.
   void setInterestReforwardingLimit(int n) { m_interestReforwardingLimit = n; }
   int getInterestReforwardingLimit() const { return m_interestReforwardingLimit; }
@@ -143,11 +145,21 @@ public:
   }
   bool isExperimentTelemetryEnabled() const { return m_experimentTelemetryEnabled; }
 
+  // Optional observation of the existing incoming-face suppression branch.
+  void setSameFaceObserver(std::function<void(const ::ndn::Interest&, uint16_t)> observer)
+  {
+    m_sameFaceObserver = observer;
+  }
+
   // ---- Counters ----
 
   const Counters& getCounters() const { return m_counters; }
 
 private:
+  template<typename T>
+  void submitToModule(uint16_t inPort, std::shared_ptr<T> payload, PacketHeader header,
+                      void (ForwardingEngine::*process)(uint16_t, std::shared_ptr<T>, PacketHeader));
+
   void processStatefulInterest(uint16_t inPort, std::shared_ptr<::ndn::Interest> interest,
                                PacketHeader header);
 
@@ -156,11 +168,9 @@ private:
   void processInterestAfterDelay(uint16_t inPort, std::shared_ptr<::ndn::Interest> interest,
                                  PacketHeader header);
 
-  void processDataAfterDelay(uint16_t inPort, std::shared_ptr<::ndn::Data> data,
-                             PacketHeader header);
+  void processDataAfterDelay(std::shared_ptr<::ndn::Data> data, PacketHeader header);
 
-  void handleTraceData(uint16_t inPort, const ::ndn::Data& data,
-                       const std::set<uint16_t>& returnPorts, ::ndn::time::microseconds lifetime);
+  void handleTraceData(const ::ndn::Data& data, uint16_t routePort, ::ndn::time::microseconds lifetime);
 
   void pullPendingInterests(const ::ndn::Name& prefix, uint16_t newPort);
 
@@ -184,6 +194,7 @@ private:
   FlowTableController m_centralController;
 
   Time m_statefulDelay;
+  std::unique_ptr<ModuleServiceQueue> m_moduleQueue;
   Time m_configuredFlowTableLifetime;
   Time m_configuredTemporaryLifetime;
   bool m_enableTemporaryFib;
@@ -191,6 +202,7 @@ private:
   int m_interestReforwardingLimit;
   uint32_t m_nodeId;
   bool m_experimentTelemetryEnabled;
+  std::function<void(const ::ndn::Interest&, uint16_t)> m_sameFaceObserver;
 
   // A trace update and its FlowMod each arm one first-use marker.  The first
   // matching ordinary Interest consumes the marker and emits a telemetry

@@ -8,7 +8,6 @@ Take creator names, release date, and persistent identifier from that release's 
 The software has its own citation identity.
 
 Accompanying paper: **Statim: Enabling low-latency data-plane-initiated routing on SDN-based NDN forwarders**.
-Paper publication status: **Unpublished**.
 
 An experiment citation should also identify its configuration and run records, described in [Experiment guide](docs/experiments.md).
 The separately published dataset supplies its own citation metadata.

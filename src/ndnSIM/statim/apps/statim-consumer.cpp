@@ -34,6 +34,7 @@
 #include "ns3/uinteger.h"
 
 #include <iomanip>
+#include <limits>
 
 NS_LOG_COMPONENT_DEFINE("ndn.statim.StatimConsumer");
 
@@ -54,7 +55,7 @@ TypeId StatimConsumer::GetTypeId(void)
 
           .AddAttribute("Frequency", "Frequency of interest packets", StringValue("1.0"),
                         MakeDoubleAccessor(&StatimConsumer::m_frequency),
-                        MakeDoubleChecker<double>())
+                        MakeDoubleChecker<double>(std::numeric_limits<double>::min(), 1e9))
 
           .AddAttribute(
               "Randomize", "Type of send time randomization: none (default), uniform, exponential",
@@ -140,7 +141,7 @@ void StatimConsumer::StopApplication()
         ++neverSatTotal;
     }
     std::cerr << "[RUN_LOSS] unique_sent=" << m_seqFirstSent.size()
-              << " never_satisfied_total=" << neverSatTotal << std::endl;
+              << " never_satisfied_total=" << neverSatTotal << " node=" << GetNode()->GetId() << std::endl;
   }
 
   Consumer::StopApplication();

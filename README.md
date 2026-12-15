@@ -1,4 +1,4 @@
-# Statim simulation artifact
+# Statim simulations and software POF switch experiments
 
 [中文](README.zh-CN.md)
 
@@ -8,11 +8,15 @@ This repository contains the software forwarding model, wired ns-3/ndnSIM scenar
 
 Start with the [experiment guide](docs/experiments.md) for building, configuring, running, and analyzing the experiments.
 [Design and implementation](docs/model.md) explains the forwarding and update paths.
+The [end-to-end POFSwitch experiment](experiments/pof-handover/README.md) runs the shared C++ state tables with six software routers and measures producer handover in Docker.
+
+The experiment code and configurations in this release match those used for the 2026-11-23 dataset. The dataset identifies the measured source snapshot by its file hashes in `metadata/source-files.json`. The full simulation uses `experiments/config-evaluation.ini` with `--profile full`.
+Section 7.1 reviews earlier PINet measurements. Sections 7.2–7.9 cover simulations and functional checks. Section 7.10 reports the independent software POF switch experiment.
 
 | Path | Contents |
 | --- | --- |
 | `src/ndnSIM/statim/` | Statim model, applications, scenarios, and checks |
-| `experiments/config.ini` | Annotated experiment template and per-experiment settings |
+| `experiments/config.ini`, [config-evaluation.ini](experiments/config-evaluation.ini) | Baseline settings and a complete configurable simulation example |
 | `experiments/` | Run and analysis programs |
 | `docs/` | Design description and experiment guide |
 

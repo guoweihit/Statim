@@ -80,6 +80,32 @@ std::set<Port> PendingInterestTable::takeDataMatchPorts(const ::ndn::Name& dataN
   return ports;
 }
 
+std::set<Port>
+PendingInterestTable::takeLiveTraceMatchPorts(const ::ndn::Name& name, Lifetime* lease, Port* routePort)
+{
+  if (lease)
+    *lease = Lifetime::zero();
+  if (routePort)
+    *routePort = 0;
+  std::set<Port> ports;
+  auto it = m_entries.find(name);
+  if (it == m_entries.end())
+    return ports;
+  pruneExpiredIngress(it->second, m_clock());
+  for (const auto& ingress : it->second.ingress)
+    ports.insert(ingress.port);
+  if (!ports.empty())
+  {
+    const auto& first = it->second.ingress.front();
+    if (lease)
+      *lease = first.lifetime;
+    if (routePort)
+      *routePort = first.port;
+  }
+  m_entries.erase(it);
+  return ports;
+}
+
 std::vector<PendingInterestTable::InterestView>
 PendingInterestTable::findByPrefix(const ::ndn::Name& prefix) const
 {
